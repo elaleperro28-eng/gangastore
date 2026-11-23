@@ -91,25 +91,32 @@ return () => { cancelado = true; if (timer) clearInterval(timer); if (unsub) uns
 //    panel se ve mas seguro pero la base de datos todavia queda abierta por detras.
 const ADMIN_EMAIL = "elaleperro28@gmail.com";
 const BANK_TRANSFER_INFO = { banco: "Banco Galicia", titular: "Alejo Francisco Ciulo", cuil: "20-46743275-4", cbu: "0070082530004087084624", alias: "esencia.bahia" };
-// CyberMonday Esencia 2026: del miercoles 28/10 al sabado 7/11 (hora de Argentina; el Cyber oficial es 2 al 4/11).
-// Desde el 29/10 la web muestra el anuncio con cuenta regresiva y del 2 al 7/11 el codigo
-// CYBER_CODE (cupon por porcentaje que se crea en el panel > Marketing > Cupones).
+// BLACK FRIDAY Esencia 2026: del miercoles 25/11 al martes 1/12 (hora de Argentina).
+// (El nombre interno de las variables sigue siendo "cyber" porque reutiliza el sistema del Cyber.)
+// Desde el 20/11 la web muestra el anuncio con cuenta regresiva. Durante la campania:
+//   - 10% OFF automatico (sin codigo) en todos los precios
+//   - 15% OFF en total si el carrito lleva 3 perfumes o mas (reemplaza al 10%, no se suma)
+// DEBE coincidir con lib/pricing.js (el servidor que valida el pago con Nave).
 const CYBER = {
-  code: "CYBER10", pct: 10,
-  anuncio: Date.parse("2026-10-28T00:00:00-03:00"),
-  inicio: Date.parse("2026-10-28T00:00:00-03:00"),
-  fin: Date.parse("2026-11-07T23:59:59-03:00"),
-  inicioISO: "2026-10-28T00:00:00-03:00", finISO: "2026-11-07T23:59:59-03:00",
+  code: "BLACKFRIDAY", pct: 10, pct3: 15, min3: 3,
+  anuncio: Date.parse("2026-11-20T00:00:00-03:00"),
+  inicio: Date.parse("2026-11-25T00:00:00-03:00"),
+  fin: Date.parse("2026-12-01T23:59:59-03:00"),
+  inicioISO: "2026-11-25T00:00:00-03:00", finISO: "2026-12-01T23:59:59-03:00",
 };
-// Descuento CyberMonday: se aplica solo en los precios (sin codigo) del 2 al 7/11.
+// Descuento Black Friday: se aplica solo en los precios (sin codigo) del 25/11 al 1/12.
 // No incluye Gift Cards ni combos armados (ya tienen precio especial).
 const cyberEligible = (p) => !!p && !esGiftCard(p) && !p.isCombo;
 // Durante el Cyber el 10% es el UNICO descuento: no se suman cupones, combos, puntos ni referidos.
 const cyberSolo = () => Date.now() >= CYBER.inicio && Date.now() < CYBER.fin;
+// Cantidad de PERFUMES del carrito para el escalon del 15% (no cuentan decants, combos, cosmeticos,
+// Victoria's Secret ni Gift Cards).
+const cyberPerfumeQty = (lines) => (lines || []).filter(i => !i.isDecant && !i.isCombo && !ajusteExcluido(i)).reduce((a, i) => a + (Number(i.qty) || 0), 0);
+const cyberPctDe = (lines) => (cyberPerfumeQty(lines) >= CYBER.min3 ? CYBER.pct3 : CYBER.pct);
 const cyberDescuentoDe = (lines) => {
   const t = Date.now();
   if (t < CYBER.inicio || t >= CYBER.fin) return 0;
-  return Math.round((lines || []).filter(cyberEligible).reduce((a, i) => a + (Number(i.precio) || 0) * (Number(i.qty) || 0), 0) * CYBER.pct / 100);
+  return Math.round((lines || []).filter(cyberEligible).reduce((a, i) => a + (Number(i.precio) || 0) * (Number(i.qty) || 0), 0) * cyberPctDe(lines) / 100);
 };
 // Las Gift Cards se cargan como productos comunes; se detectan por el nombre y se muestran solo en su filtro.
 const esGiftCard = (p) => /gift\s*card/i.test(String((p && (p.nombre || p.name)) || ""));
@@ -1940,10 +1947,10 @@ setCyberSaving(true);
 try {
 await setDoc(doc(db, "productos", "_site_banner"), { cyberIds: cyberIdsForm, cyberUpdatedAt: serverTimestamp() }, { merge: true });
 setCyberIdsForm(null);
-showToast("Ofertas Cyber guardadas");
+showToast("Ofertas Black Friday guardadas");
 } catch (e) {
 console.error("CYBER_SAVE_ERROR", e);
-showToast("No se pudieron guardar las ofertas Cyber");
+showToast("No se pudieron guardar las ofertas Black Friday");
 }
 setCyberSaving(false);
 };
@@ -2601,8 +2608,6 @@ const perfumeComboMin = (perfumeComboConfig && Number(perfumeComboConfig.minCant
 const perfumeComboPct = (perfumeComboConfig && Number(perfumeComboConfig.descuentoPct)) || 0;
 const perfumeComboActive = !cyberOn && !!(perfumeComboConfig && perfumeComboConfig.activo) && perfumeComboQty >= perfumeComboMin && perfumeComboPct > 0;
 const perfumeComboDiscount = perfumeComboActive ? Math.round(perfumeComboSubtotal * perfumeComboPct / 100) : 0;
-const neceserRemaining = Math.max(NECESER_THRESHOLD - totalCart, 0);
-const neceserReached = neceserRemaining <= 0 && totalCart > 0;
 // Cupones de descuento reales: se buscan por codigo (coleccion "cupones", id = el
 // codigo en mayusculas) y se valida que esten activos, no vencidos y que la compra
 // llegue al minimo exigido. motivo describe por que NO se aplico (o null si se aplico).
@@ -2626,7 +2631,11 @@ return { cupon: c, discount, motivo: null };
 const cuponEval = evalCupon(promoCode, totalCart);
 const cuponDiscount = cuponEval.discount;
 const cyberDiscount = cyberDescuentoDe(cart);
+const cyberPerf = cyberPerfumeQty(cart);
 const finalTotal = Math.max(totalCart - discountFromPoints - decantComboDiscount - perfumeComboDiscount - cuponDiscount - cyberDiscount, 0);
+// El neceser de regalo se mide sobre el total FINAL que ve el cliente (ya con descuentos).
+const neceserRemaining = Math.max(NECESER_THRESHOLD - finalTotal, 0);
+const neceserReached = neceserRemaining <= 0 && finalTotal > 0;
 
 const handleAccountAuth = async () => {
 setAccountError("");
@@ -2703,7 +2712,7 @@ const orderId = "EP" + Date.now().toString(36).toUpperCase();
 try {
 localStorage.setItem("mpPedidoPendiente", JSON.stringify({
 orderId, cartUsed, customerName: customerName.trim(), customerAddress: composeAddress(),
-promoCode, customerPhone: customerPhone.trim(), isGift, giftMessage, hideGiftPrice, giftWrap, totalAEnviar, neceserRegalo: totalCartUsed >= NECESER_THRESHOLD, cyberDescuento: cyberUsadoMp || 0,
+promoCode, customerPhone: customerPhone.trim(), isGift, giftMessage, hideGiftPrice, giftWrap, totalAEnviar, neceserRegalo: totalAEnviar >= NECESER_THRESHOLD, cyberDescuento: cyberUsadoMp || 0,
 }));
 } catch (e) {}
 const resp = await fetch("/api/create-preference", {
@@ -2767,7 +2776,7 @@ if (!resp.ok || !data.checkout_url) throw new Error((data && data.error) || "No 
 try {
 localStorage.setItem("navePedidoPendiente", JSON.stringify({
 orderId, paymentRequestId: data.payment_request_id, cartUsed, customerName: customerName.trim(), customerAddress: composeAddress(),
-promoCode, customerPhone: customerPhone.trim(), isGift, giftMessage, hideGiftPrice, giftWrap, totalAEnviar, neceserRegalo: totalCartUsed >= NECESER_THRESHOLD, cyberDescuento: cyberUsadoNave || 0,
+promoCode, customerPhone: customerPhone.trim(), isGift, giftMessage, hideGiftPrice, giftWrap, totalAEnviar, neceserRegalo: totalAEnviar >= NECESER_THRESHOLD, cyberDescuento: cyberUsadoNave || 0,
 }));
 } catch (e) {}
 return data.checkout_url;
@@ -2831,7 +2840,6 @@ if (isGift) msg += " - Es un regalo" + (giftMessage.trim() ? (": \"" + giftMessa
 if (paymentMethod === "transferencia") msg += " - Pago por transferencia bancaria (ya envio el comprobante por este chat)";
 else if (paymentMethod === "efectivo") msg += " - Pago en efectivo al momento de la entrega";
 if (cartUsed.some(esGiftCard)) msg += " - 🎁 Incluye Gift Card (coordinar la entrega de la tarjeta)";
-if (totalCartUsed >= NECESER_THRESHOLD) msg += " - 🎁 Corresponde neceser de regalo (el pedido supera $" + NECESER_THRESHOLD.toLocaleString("es-CL") + ")";
 let usedDiscount = 0;
 const decantLinesUsed = cartUsed.filter(i => i.isDecant);
 const decantComboCountUsed = new Set(decantLinesUsed.map(i => i.id.split("_decant")[0])).size;
@@ -2856,7 +2864,7 @@ msg += " - Combo de " + perfumeQtyUsed + " perfumes: " + Math.round(perfumePctUs
 }
 }
 const cyberUsadoWa = cyberDescuentoDe(cartUsed);
-if (cyberUsadoWa > 0) { usedDiscount += cyberUsadoWa; msg += " - Descuento CyberMonday " + CYBER.pct + "%: " + formatPrice(cyberUsadoWa) + " (ya incluido en el total)"; }
+if (cyberUsadoWa > 0) { usedDiscount += cyberUsadoWa; msg += " - Descuento Black Friday " + cyberPctDe(cartUsed) + "%: " + formatPrice(cyberUsadoWa) + " (ya incluido en el total)"; }
 const cuponUsado = evalCupon(promoCode, totalCartUsed);
 if (cuponUsado.discount > 0) {
 usedDiscount += cuponUsado.discount;
@@ -2925,6 +2933,7 @@ setReferralPendingIds(referralPendingIds.slice(1));
 }
 const totalAEnviar = Math.max(totalCartUsed - usedDiscount, 0);
 msg += " - Total: " + formatPrice(totalAEnviar);
+if (totalAEnviar >= NECESER_THRESHOLD) msg += " - 🎁 Corresponde neceser de regalo (el total del pedido llega a " + formatPrice(NECESER_THRESHOLD) + ")";
 // Registro del pedido para el panel de administracion. No confirma que la
 // transferencia o el efectivo se hayan cobrado de verdad (eso lo coordina el
 // negocio por WhatsApp); solo deja constancia de que el pedido se mando.
@@ -2945,7 +2954,7 @@ localidad: customerLocality.trim(),
 referencia: customerReference.trim() || null,
 telefono: customerPhone.trim(),
 esRegalo: !!isGift,
-neceserRegalo: totalCartUsed >= NECESER_THRESHOLD,
+neceserRegalo: totalAEnviar >= NECESER_THRESHOLD,
 cyberDescuento: cyberUsadoWa || 0,
 uid: user ? user.uid : null,
 orderId,
@@ -3027,7 +3036,7 @@ const enviarConsulta = async () => {
   if (esGeneral) {
     items = [];
     total = 0;
-    msg = `Hola! Soy ${nombre}. Vi el CyberMonday con ${CYBER.pct}% OFF en toda la tienda y quiero que me ayuden a elegir un perfume.`;
+    msg = `Hola! Soy ${nombre}. Vi el Black Friday (${CYBER.pct}% OFF en toda la tienda y ${CYBER.pct3}% llevando ${CYBER.min3} perfumes) y quiero que me ayuden a elegir un perfume.`;
   } else if (esCarrito) {
     items = cart.map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, precio: Number(priceCyber(i, getProductPrice(i))) || 0 }));
     total = totalCart - cyberDescuentoDe(cart);
@@ -3074,8 +3083,8 @@ const precioCyberJSX = (p, price, tam) => {
 <>
 {tieneOrig && <span style={{ textDecoration: "line-through", color: "#8a8a8a", fontSize: tam || "13px", fontWeight: 500 }}>{formatPrice(orig)}</span>}
 <span style={{ color: "#f5d36b", fontWeight: 900 }}>{formatPrice(final)}</span>
-<span style={{ display: "inline-block", background: "#d4af37", color: "#0b0b0b", padding: "2px 8px", borderRadius: "6px", fontSize: "11px", fontWeight: 800 }}>{tieneOrig ? "🔥 -" + pctTotal + "% OFF" : "🔥 -" + CYBER.pct + "% CYBER"}</span>
-{tieneOrig && <span style={{ color: "#bdbdbd", fontSize: "11px", fontWeight: 600 }}>incluye {CYBER.pct}% CYBER</span>}
+<span style={{ display: "inline-block", background: "#d4af37", color: "#0b0b0b", padding: "2px 8px", borderRadius: "6px", fontSize: "11px", fontWeight: 800 }}>{tieneOrig ? "🔥 -" + pctTotal + "% OFF" : "🔥 -" + CYBER.pct + "% BLACK FRIDAY"}</span>
+{tieneOrig && <span style={{ color: "#bdbdbd", fontSize: "11px", fontWeight: 600 }}>incluye {CYBER.pct}% BLACK FRIDAY</span>}
 </>
   );
 };
@@ -3754,7 +3763,7 @@ return (
 {adminTab === "marketing" && (
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "20px" }}>
 <button onClick={() => setAdminSub(s => ({ ...s, marketing: "banner" }))} style={{ background: adminSub.marketing === "banner" ? "#d4af37" : "#1a1a1a", color: adminSub.marketing === "banner" ? "#0b0b0b" : "#e8ddc0", border: "1px solid " + (adminSub.marketing === "banner" ? "#d4af37" : "#2b2b2b"), borderRadius: "20px", padding: "8px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>📣 Banner</button>
-<button onClick={() => setAdminSub(s => ({ ...s, marketing: "cyber" }))} style={{ background: adminSub.marketing === "cyber" ? "#d4af37" : "#1a1a1a", color: adminSub.marketing === "cyber" ? "#0b0b0b" : "#e8ddc0", border: "1px solid " + (adminSub.marketing === "cyber" ? "#d4af37" : "#2b2b2b"), borderRadius: "20px", padding: "8px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>🔥 Ofertas Cyber</button>
+<button onClick={() => setAdminSub(s => ({ ...s, marketing: "cyber" }))} style={{ background: adminSub.marketing === "cyber" ? "#d4af37" : "#1a1a1a", color: adminSub.marketing === "cyber" ? "#0b0b0b" : "#e8ddc0", border: "1px solid " + (adminSub.marketing === "cyber" ? "#d4af37" : "#2b2b2b"), borderRadius: "20px", padding: "8px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>🔥 Ofertas Black Friday</button>
 <button onClick={() => setAdminSub(s => ({ ...s, marketing: "cupones" }))} style={{ background: adminSub.marketing === "cupones" ? "#d4af37" : "#1a1a1a", color: adminSub.marketing === "cupones" ? "#0b0b0b" : "#e8ddc0", border: "1px solid " + (adminSub.marketing === "cupones" ? "#d4af37" : "#2b2b2b"), borderRadius: "20px", padding: "8px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>🏷️ Cupones</button>
 <button onClick={() => setAdminSub(s => ({ ...s, marketing: "descuentos" }))} style={{ background: adminSub.marketing === "descuentos" ? "#d4af37" : "#1a1a1a", color: adminSub.marketing === "descuentos" ? "#0b0b0b" : "#e8ddc0", border: "1px solid " + (adminSub.marketing === "descuentos" ? "#d4af37" : "#2b2b2b"), borderRadius: "20px", padding: "8px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>🎁 Descuentos y combos</button>
 <button onClick={() => setAdminSub(s => ({ ...s, marketing: "contactos" }))} style={{ background: adminSub.marketing === "contactos" ? "#d4af37" : "#1a1a1a", color: adminSub.marketing === "contactos" ? "#0b0b0b" : "#e8ddc0", border: "1px solid " + (adminSub.marketing === "contactos" ? "#d4af37" : "#2b2b2b"), borderRadius: "20px", padding: "8px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>📧 Newsletter y contactos</button>
@@ -3972,7 +3981,7 @@ return (
 <div onClick={() => togglePedidoAbierto(p.id, nuevo)} style={{ display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap", cursor: "pointer" }}>
 <div style={{ flex: 1, minWidth: "180px" }}>
 <strong>{nuevo && <span style={{ background: "#d4af37", color: "#0b0b0b", fontSize: "11px", fontWeight: 800, borderRadius: "10px", padding: "2px 8px", marginRight: "8px" }}>NUEVO</span>}{p.nombre || "Sin nombre"}</strong>
-<div style={{ color: "#bdbdbd", fontSize: "13px" }}>{items.length} producto(s) · {fecha}{esConsulta ? (p.tipoConsulta === "producto" ? " · consultó un producto" : p.tipoConsulta === "general" ? " · consulta general (Cyber)" : " · consultó su carrito") : ""}</div>
+<div style={{ color: "#bdbdbd", fontSize: "13px" }}>{items.length} producto(s) · {fecha}{esConsulta ? (p.tipoConsulta === "producto" ? " · consultó un producto" : p.tipoConsulta === "general" ? " · consulta general (Black Friday)" : " · consultó su carrito") : ""}</div>
 </div>
 <span style={{ fontSize: "12px", fontWeight: "700", color: p.estado === "pagado" || p.estado === "vendido" ? "#9ddb9d" : (p.estado === "no_concreto" ? "#ff9a9a" : "#e0b84a"), background: "#0f0f0f", border: "1px solid #2b2b2b", borderRadius: "20px", padding: "4px 10px" }}>{p.estado === "pagado" ? "✅ Pagado" : p.estado === "vendido" ? "✅ Vendido" : p.estado === "no_concreto" ? "✖ No concretó" : p.estado === "pendiente" ? "⏳ Pendiente" : "📨 Enviado"}</span>
 <span style={{ fontSize: "12px", fontWeight: "700", color: p.origen === "mercadopago" || p.origen === "nave" ? "#9ddb9d" : (esConsulta ? "#25D366" : "#e0b84a"), background: "#0f0f0f", border: "1px solid #2b2b2b", borderRadius: "20px", padding: "4px 10px" }}>{getPedidoMedioLabel(p)}</span>
@@ -4430,8 +4439,8 @@ const resultados = cyberSearch.trim() ? dedupedProducts.filter(pp => !esGiftCard
 const mover = (idx, dir) => { const a = [...ids]; const n = idx + dir; if (n < 0 || n >= a.length) return; [a[idx], a[n]] = [a[n], a[idx]]; setCyberIdsForm(a); };
 return (
 <div style={{ ...S.adminCard, marginBottom: "24px" }}>
-<h3 style={{ margin: "0 0 6px" }}>🔥 Ofertas Cyber (sección del inicio)</h3>
-<p style={{ margin: "0 0 16px", color: "#bdbdbd", fontSize: "13px" }}>Elegí hasta 8 perfumes para mostrar en la sección "Ofertas Cyber" del inicio, hasta el 7 de noviembre. Si no elegís ninguno, se muestran los que tienen precio en oferta.</p>
+<h3 style={{ margin: "0 0 6px" }}>🔥 Ofertas Black Friday (sección del inicio)</h3>
+<p style={{ margin: "0 0 16px", color: "#bdbdbd", fontSize: "13px" }}>Elegí hasta 8 perfumes para mostrar en la sección "Ofertas Black Friday" del inicio, hasta el 1 de diciembre. Si no elegís ninguno, se muestran los que tienen precio en oferta.</p>
 <input type="text" placeholder="Buscar perfume para agregar..." value={cyberSearch} onChange={e => setCyberSearch(e.target.value)} style={{ ...S.input, marginBottom: "8px" }} />
 {resultados.length > 0 && (
 <div style={{ background: "#0f0f0f", border: "1px solid #2b2b2b", borderRadius: "8px", marginBottom: "10px", overflow: "hidden" }}>
@@ -4447,7 +4456,7 @@ return (
 </div>
 ))}
 <div style={{ display: "flex", gap: "10px", marginTop: "14px", flexWrap: "wrap" }}>
-<button onClick={handleSaveCyberIds} disabled={!cyberIdsForm || cyberSaving} style={{ ...S.btn, padding: "10px 20px", opacity: !cyberIdsForm || cyberSaving ? 0.5 : 1 }}>{cyberSaving ? "Guardando..." : "Guardar ofertas Cyber"}</button>
+<button onClick={handleSaveCyberIds} disabled={!cyberIdsForm || cyberSaving} style={{ ...S.btn, padding: "10px 20px", opacity: !cyberIdsForm || cyberSaving ? 0.5 : 1 }}>{cyberSaving ? "Guardando..." : "Guardar ofertas Black Friday"}</button>
 {cyberIdsForm && <button onClick={() => setCyberIdsForm(null)} style={{ ...S.btnOutline, padding: "10px 20px" }}>Descartar cambios</button>}
 </div>
 </div>
@@ -5145,9 +5154,9 @@ const searchBox = () => (
 );
 const cyberFase = nowTick >= CYBER.fin ? null : (nowTick >= CYBER.inicio ? "on" : (nowTick >= CYBER.anuncio ? "pre" : null));
 const bannerView = cyberFase === "on"
-  ? { bannerEnabled: true, bannerTexto: "🔥 CYBER MONDAY · " + CYBER.pct + "% OFF ya aplicado en todos los precios · termina en", bannerFechaObjetivo: CYBER.finISO, bannerLink: "/?filtro=todos", bannerCtaLabel: "Ver ofertas" }
+  ? { bannerEnabled: true, bannerTexto: "🖤 BLACK FRIDAY · " + CYBER.pct + "% OFF ya aplicado en todos los precios · " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes · termina en", bannerFechaObjetivo: CYBER.finISO, bannerLink: "/?filtro=todos", bannerCtaLabel: "Ver ofertas" }
   : cyberFase === "pre"
-  ? { bannerEnabled: true, bannerTexto: "🔥 CYBER MONDAY en Esencia · hasta el 7 de noviembre · " + CYBER.pct + "% OFF automático en toda la tienda · empieza en", bannerFechaObjetivo: CYBER.inicioISO, bannerLink: "/?filtro=todos", bannerCtaLabel: "Ver perfumes" }
+  ? { bannerEnabled: true, bannerTexto: "🖤 BLACK FRIDAY en Esencia · del 25/11 al 1/12 · " + CYBER.pct + "% OFF en toda la tienda y " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes · empieza en", bannerFechaObjetivo: CYBER.inicioISO, bannerLink: "/?filtro=todos", bannerCtaLabel: "Ver perfumes" }
   : bannerConfig;
 
 return (
@@ -5175,7 +5184,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 )}
 <style>{`@media (max-width: 700px) { .gs-nav-cart-total { display: none !important; } .gs-nav { position: sticky !important; top: 0 !important; z-index: 80 !important; flex-wrap: wrap !important; row-gap: 8px !important; padding: 10px 12px !important; } .gs-nav-promo { display: none !important; position: static !important; left: auto !important; top: auto !important; transform: none !important; order: 3 !important; width: 100% !important; max-width: 100% !important; text-align: center !important; font-size: 11px !important; } .gs-nav-cart-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-nav-account-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-nav-instagram-btn { position: static !important; top: auto !important; right: auto !important; width: 36px !important; height: 36px !important; } .gs-nav-blog-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-mobile-cart-bar { display: flex !important; } .gs-search-bar-mobile { display: block !important; } .gs-search-bar-desktop { display: none !important; } } .gs-quick-chips::-webkit-scrollbar { display: none; } @supports (overflow: clip) { html, body { overflow-x: clip !important; overflow-y: visible !important; } } .gs-reviews-scroll { overflow: hidden; } .gs-reviews-track { display: flex; gap: 14px; width: max-content; animation: gsReviewsScroll 42s linear infinite; } .gs-reviews-scroll:hover .gs-reviews-track { animation-play-state: paused; } @keyframes gsReviewsScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } } .gs-review-card { flex-shrink: 0; width: 200px; background: #ffffff; border-radius: 10px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); border: 1px solid #e8ddc0; } .gs-review-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .gs-review-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #d4af37; flex-shrink: 0; } .gs-review-avatar-fallback { width: 36px; height: 36px; border-radius: 50%; background: #d4af37; color: #000; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; } .gs-review-name { font-weight: 700; color: #1a1a1a; font-size: 13px; line-height: 1.25; } .gs-review-city { font-size: 11px; color: #7a7a7a; } .gs-review-stars { color: #d4af37; font-size: 12px; margin-bottom: 6px; } .gs-review-text { color: #3a3a3a; font-size: 12.5px; font-style: italic; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }`}</style>
 <div style={S.nav} className="gs-nav">
-<div style={S.navPromo} className="gs-nav-promo"><span style={{ color: "#d4af37" }}>PERFUMES ORIGINALES</span> / <span style={{ color: "#ffffff" }}>{cyberOn ? "🔥 CYBERMONDAY: 10% OFF EN TODA LA TIENDA" : "APROVECHA CODIGO PROMOCIONAL"}</span></div>
+<div style={S.navPromo} className="gs-nav-promo"><span style={{ color: "#d4af37" }}>PERFUMES ORIGINALES</span> / <span style={{ color: "#ffffff" }}>{cyberOn ? "🖤 BLACK FRIDAY: 10% OFF EN TODA LA TIENDA · 15% LLEVANDO 3 PERFUMES" : "APROVECHA CODIGO PROMOCIONAL"}</span></div>
 <a href="https://www.instagram.com/esenciaperfumeria.bb/" target="_blank" rel="noopener noreferrer" style={S.navInstagramBtn} className="gs-nav-instagram-btn" aria-label="Instagram"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d4af37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.5" y2="6.5"></line></svg></a> <a href="/blog" style={S.navBlogBtn} className="gs-nav-blog-btn">Blog</a>
 <button onClick={() => { setAccountError(""); setShowAccountModal(true); }} style={S.navAccountBtn} className="gs-nav-account-btn">{user ? "Mi Cuenta" : "Ingresar"}</button>
 <button onClick={() => setShowCart(true)} style={S.navCartBtn} className="gs-nav-cart-btn">🛒 Carrito ({cart.reduce((a, i) => a + i.qty, 0)}){cart.length > 0 && <span className="gs-nav-cart-total"> · {formatPrice(finalTotal)}</span>}</button>
@@ -5183,7 +5192,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </div>
 <div className="gs-search-bar-desktop" style={{ position: "sticky", top: 0, zIndex: 80, background: "#0f0f0f", padding: "12px 250px 12px 20px", borderBottom: "1px solid #2b2b2b" }}><div style={{ maxWidth: "720px", margin: "0 auto" }}>{searchBox()}</div></div>
 <div className="gs-quick-chips" style={{ display: "flex", gap: "8px", overflowX: "auto", padding: "10px 14px", background: "#0f0f0f", borderBottom: "1px solid #2b2b2b", WebkitOverflowScrolling: "touch" }}>
-{cyberOn && <button type="button" onClick={() => document.getElementById("ofertasCyber")?.scrollIntoView({ behavior: "smooth" })} style={{ flexShrink: 0, background: "#d4af37", color: "#0b0b0b", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🔥 Ofertas Cyber</button>}
+{cyberOn && <button type="button" onClick={() => document.getElementById("ofertasCyber")?.scrollIntoView({ behavior: "smooth" })} style={{ flexShrink: 0, background: "#d4af37", color: "#0b0b0b", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🖤 Ofertas Black Friday</button>}
 {[["perfumes", "Perfumes"], ["arabes", "Árabes"], ["disenador", "Diseñador"], ["decants", "Decants"], ["cosmeticos", "Cosméticos"], ["giftcards", "🎁 Gift Cards"], ["menos100k", "Menos de $100.000"], ["mas_vendidos", "Más vendidos"], ["todos", "Ver todo"]].map(([k, l]) => (
 <button key={k} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(k); }} style={{ flexShrink: 0, background: "transparent", color: "#e8ddc0", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
 ))}
@@ -5226,7 +5235,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <h1 className="gs-hero-title" style={S.heroMainTitle}>Perfumería en Bahía Blanca</h1>
 <p style={S.heroSub}>Más de 300 fragancias · Diseñador · Árabes · Nicho</p>
 <div style={S.heroTrustRow} className="gs-hero-trust-row">
-{cyberFase && <span style={{ ...S.heroTrustBadge, background: "rgba(212,175,55,0.22)", border: "1px solid #d4af37", color: "#f5e3a1", fontWeight: 800 }}>{cyberFase === "on" ? "🔥 CyberMonday: " + CYBER.pct + "% OFF en todos los precios" : "🔥 CyberMonday hasta el 7 de noviembre"}</span>}
+{cyberFase && <span style={{ ...S.heroTrustBadge, background: "rgba(212,175,55,0.22)", border: "1px solid #d4af37", color: "#f5e3a1", fontWeight: 800 }}>{cyberFase === "on" ? "🖤 Black Friday: " + CYBER.pct + "% OFF en todo · " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes" : "🖤 Black Friday del 25/11 al 1/12"}</span>}
 <span style={S.heroTrustBadge}>✔ 100% Originales</span>
 <span style={S.heroTrustBadge}>🚚 Envío gratis en Bahía Blanca</span>
 <span style={S.heroTrustBadge}>📦 Envíos a todo el país</span>
@@ -5254,8 +5263,8 @@ return (
 <div style={{ ...S.section, paddingTop: "18px", paddingBottom: "6px" }} id="ofertasCyber">
 <div style={{ background: "linear-gradient(135deg, #1a1405, #2a2210)", border: "1px solid #d4af37", borderRadius: "16px", padding: "20px 16px" }}>
 <div style={{ textAlign: "center", marginBottom: "16px" }}>
-<div style={{ color: "#d4af37", fontWeight: 800, fontSize: "22px", fontFamily: "'Playfair Display', serif" }}>🔥 Ofertas CyberMonday</div>
-<div style={{ color: "#e8ddc0", fontSize: "14px", marginTop: "6px" }}>{enCurso ? CYBER.pct + "% OFF ya aplicado en los precios · hasta el sábado 7/11 a las 23:59" : "Empieza en " + (dI > 0 ? dI + (dI === 1 ? " día " : " días ") : "") + hI + " h · " + CYBER.pct + "% OFF automático en todos los precios hasta el 7 de noviembre"}</div>
+<div style={{ color: "#d4af37", fontWeight: 800, fontSize: "22px", fontFamily: "'Playfair Display', serif" }}>🖤 Ofertas Black Friday</div>
+<div style={{ color: "#e8ddc0", fontSize: "14px", marginTop: "6px" }}>{enCurso ? CYBER.pct + "% OFF ya aplicado en los precios (" + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes) · hasta el martes 1/12 a las 23:59" : "Empieza en " + (dI > 0 ? dI + (dI === 1 ? " día " : " días ") : "") + hI + " h · " + CYBER.pct + "% OFF automático en todos los precios (" + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes) del 25/11 al 1/12"}</div>
 </div>
 <div style={S.grid} className="product-grid">
 {picks.map(pp => (
@@ -5887,7 +5896,7 @@ return pdpPhotos.length > 1 && (
 <div onClick={() => { if (!consultaEnviando) setConsultaModal(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.72)", zIndex: 400, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }}>
 <div onClick={e => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(212,175,55,0.5)", borderRadius: "16px", padding: "24px 22px", width: "100%", maxWidth: "380px", boxSizing: "border-box" }}>
 <div style={{ color: "#d4af37", fontWeight: 800, fontSize: "18px", marginBottom: "6px", fontFamily: "'Playfair Display', serif" }}>Antes de escribirnos</div>
-<div style={{ color: "#bdbdbd", fontSize: "13.5px", marginBottom: "16px" }}>{consultaModal.tipo === "general" ? "Dejanos tu nombre y te ayudamos por WhatsApp a elegir tu perfume con el CyberMonday." : consultaModal.tipo === "carrito" ? "Dejanos tu nombre y te respondemos por WhatsApp con tu carrito a mano." : "Dejanos tu nombre y te respondemos por WhatsApp sobre " + getProductName(consultaModal.producto) + "."}</div>
+<div style={{ color: "#bdbdbd", fontSize: "13.5px", marginBottom: "16px" }}>{consultaModal.tipo === "general" ? "Dejanos tu nombre y te ayudamos por WhatsApp a elegir tu perfume con el Black Friday." : consultaModal.tipo === "carrito" ? "Dejanos tu nombre y te respondemos por WhatsApp con tu carrito a mano." : "Dejanos tu nombre y te respondemos por WhatsApp sobre " + getProductName(consultaModal.producto) + "."}</div>
 <label style={{ color: "#e8ddc0", fontSize: "13px", fontWeight: 600 }}>Tu nombre *</label>
 <input type="text" autoFocus value={consultaNombre} onChange={e => setConsultaNombre(e.target.value)} onKeyDown={e => { if (e.key === "Enter") enviarConsulta(); }} placeholder="Ej: Laura" style={{ ...S.input, marginTop: "6px", marginBottom: "12px" }} />
 <label style={{ color: "#e8ddc0", fontSize: "13px", fontWeight: 600 }}>Tu teléfono <span style={{ color: "#8a8a8a", fontWeight: 400 }}>(opcional)</span></label>
@@ -5957,11 +5966,21 @@ const restante = enCurso ? Math.max(0, Math.min(100, diff / (CYBER.fin - CYBER.i
 const urgente = enCurso && diff < 6 * 3600000;
 return (
 <div style={{ background: "#2a2210", border: "1px solid " + (urgente ? "#ff6b4a" : "#d4af37"), borderRadius: "8px", padding: "12px 14px", marginBottom: "12px" }}>
-<div style={{ fontSize: "13.5px", fontWeight: 800, color: urgente ? "#ff9a7a" : "#d4af37", marginBottom: "8px" }}>{enCurso ? (urgente ? "⚡ ¡Últimas horas! " : "🔥 CyberMonday: ") + "te quedan " + txt + " con " + CYBER.pct + "% OFF en todos los precios" : "🔥 CyberMonday empieza en " + txt + ": " + CYBER.pct + "% OFF automático en todos los precios"}</div>
+<div style={{ fontSize: "13.5px", fontWeight: 800, color: urgente ? "#ff9a7a" : "#d4af37", marginBottom: "8px" }}>{enCurso ? (urgente ? "⚡ ¡Últimas horas! " : "🖤 Black Friday: ") + "te quedan " + txt + " con " + CYBER.pct + "% OFF (" + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes)" : "🖤 Black Friday empieza en " + txt + ": " + CYBER.pct + "% OFF en todo y " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes"}</div>
 <div style={{ height: "6px", background: "#2b2b2b", borderRadius: "3px", overflow: "hidden" }}><div style={{ height: "100%", width: restante + "%", background: urgente ? "linear-gradient(90deg, #ff6b4a, #d4af37)" : "linear-gradient(135deg, #d4af37, #a8842c)", transition: "width .5s" }} /></div>
 </div>
 );
 })()}
+{cyberOn && cyberPerf > 0 && cyberPerf < CYBER.min3 && (
+<div style={{ background: "rgba(212,175,55,0.18)", border: "1px solid #d4af37", borderRadius: "8px", padding: "10px 14px", marginBottom: "12px", fontSize: "13px", color: "#fff3d6", fontWeight: "700" }}>
+🖤 Sumá {CYBER.min3 - cyberPerf} perfume{CYBER.min3 - cyberPerf > 1 ? "s" : ""} más y tu descuento sube de {CYBER.pct}% a {CYBER.pct3}% en toda tu compra
+</div>
+)}
+{cyberOn && cyberPerf >= CYBER.min3 && cyberDiscount > 0 && (
+<div style={{ background: "rgba(126,168,122,0.22)", border: "1px solid #7ea87a", borderRadius: "8px", padding: "10px 14px", marginBottom: "12px", fontSize: "13px", color: "#eafce6", fontWeight: "700" }}>
+🎉 Llevás {cyberPerf} perfumes: {CYBER.pct3}% OFF aplicado en toda tu compra (-{formatPrice(cyberDiscount)})
+</div>
+)}
 <div style={{ background: "#1a1a1a", border: "1px solid #2b2b2b", borderRadius: "8px", padding: "12px 14px", marginBottom: "16px" }}>
 <div style={{ fontSize: "13px", color: neceserReached ? "#7ea87a" : "#e8ddc0", marginBottom: "8px" }}>
 {neceserReached
@@ -5969,9 +5988,9 @@ return (
 : <>🎁 Te faltan <strong style={{ color: "#d4af37" }}>{formatPrice(neceserRemaining)}</strong> para llevarte un neceser de regalo</>}
 </div>
 <div style={{ height: "6px", background: "#2b2b2b", borderRadius: "3px", overflow: "hidden" }}>
-<div style={{ height: "100%", width: Math.min(100, (totalCart / NECESER_THRESHOLD) * 100) + "%", background: neceserReached ? "#7ea87a" : "linear-gradient(135deg, #d4af37, #a8842c)", transition: "width .3s" }} />
+<div style={{ height: "100%", width: Math.min(100, (finalTotal / NECESER_THRESHOLD) * 100) + "%", background: neceserReached ? "#7ea87a" : "linear-gradient(135deg, #d4af37, #a8842c)", transition: "width .3s" }} />
 </div>
-<div style={{ fontSize: "11px", color: "#8a8a8a", marginTop: "6px" }}>Neceser de regalo en compras desde {formatPrice(NECESER_THRESHOLD)}. En Bahia Blanca el envio es gratis siempre.</div>
+<div style={{ fontSize: "11px", color: "#8a8a8a", marginTop: "6px" }}>Neceser de regalo cuando el total de tu compra (ya con descuento) llega a {formatPrice(NECESER_THRESHOLD)}. En Bahia Blanca el envio es gratis siempre.</div>
 </div>
 {!cyberOn && decantComboCount > 0 && decantComboCount < DECANT_COMBO_MIN && (
 <div style={{ background: "rgba(212,175,55,0.18)", border: "1px solid #d4af37", borderRadius: "8px", padding: "10px 14px", marginBottom: "16px", fontSize: "13px", color: "#fff3d6", fontWeight: "700" }}>
@@ -6025,7 +6044,7 @@ return (
 )}
 <button type="button" onClick={() => abrirConsulta("carrito")} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", padding: "11px", marginBottom: "16px", fontSize: "14px", fontWeight: "700", borderRadius: "8px", border: "1px solid #25D366", background: "transparent", color: "#25D366", textDecoration: "none", boxSizing: "border-box" , cursor: "pointer" }}>💬 Prefiero consultar este carrito por WhatsApp</button>
 <div style={{ borderTop: "1px solid #2b2b2b", paddingTop: "16px", marginTop: "16px" }}>
-<div style={{ fontSize: "20px", fontWeight: "bold", marginBottom: "16px" }}>Total: {formatPrice(finalTotal)}{discountFromPoints > 0 && <span style={{ color: "#d4af37", fontSize: 13, display: "block" }}>(incluye descuento de {formatPrice(discountFromPoints)} por puntos)</span>}{decantComboDiscount > 0 && <span style={{ color: "#7ea87a", fontSize: 13, display: "block" }}>(incluye {formatPrice(decantComboDiscount)} OFF por set de decants)</span>}{perfumeComboDiscount > 0 && <span style={{ color: "#7ea87a", fontSize: 13, display: "block" }}>(incluye {formatPrice(perfumeComboDiscount)} OFF por combo de perfumes)</span>}{cyberDiscount > 0 && <span style={{ color: "#f5d36b", fontSize: 13, display: "block" }}>(incluye {formatPrice(cyberDiscount)} OFF de CyberMonday {CYBER.pct}%)</span>}{cuponDiscount > 0 && <span style={{ color: "#9ddb9d", fontSize: 13, display: "block" }}>(incluye {formatPrice(cuponDiscount)} OFF por cupon {cuponEval.cupon && cuponEval.cupon.id})</span>}</div>
+<div style={{ fontSize: "20px", fontWeight: "bold", marginBottom: "16px" }}>Total: {formatPrice(finalTotal)}{discountFromPoints > 0 && <span style={{ color: "#d4af37", fontSize: 13, display: "block" }}>(incluye descuento de {formatPrice(discountFromPoints)} por puntos)</span>}{decantComboDiscount > 0 && <span style={{ color: "#7ea87a", fontSize: 13, display: "block" }}>(incluye {formatPrice(decantComboDiscount)} OFF por set de decants)</span>}{perfumeComboDiscount > 0 && <span style={{ color: "#7ea87a", fontSize: 13, display: "block" }}>(incluye {formatPrice(perfumeComboDiscount)} OFF por combo de perfumes)</span>}{cyberDiscount > 0 && <span style={{ color: "#f5d36b", fontSize: 13, display: "block" }}>(incluye {formatPrice(cyberDiscount)} OFF de Black Friday {cyberPctDe(cart)}%)</span>}{cuponDiscount > 0 && <span style={{ color: "#9ddb9d", fontSize: 13, display: "block" }}>(incluye {formatPrice(cuponDiscount)} OFF por cupon {cuponEval.cupon && cuponEval.cupon.id})</span>}</div>
 <div style={S.checkoutSectionTitle}>📦 Datos de envío</div>
 <div style={{ marginBottom: 12 }}>
 <input type="text" placeholder="Nombre y apellido *" value={customerName} onChange={e => { setCustomerName(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, marginBottom: 8, ...(checkoutError && !customerName.trim() ? { border: "1px solid #8b1a2a" } : {}) }} />
@@ -6038,7 +6057,7 @@ return (
 <p style={{ color: "#8a8a8a", fontSize: 12, margin: "-8px 0 12px" }}>* Campos obligatorios para poder pedir por WhatsApp</p>
 <div style={S.checkoutSectionTitle}>🎁 Descuentos y beneficios</div>
 {cyberOn ? (
-<div style={{ background: "#2a2210", border: "1px solid #d4af37", borderRadius: "8px", padding: "12px 14px", marginBottom: "12px", color: "#f5d36b", fontSize: "13.5px", fontWeight: 700 }}>{"🔥 Ya tenés el " + CYBER.pct + "% de CyberMonday aplicado en los precios. Es el único descuento activo hasta el 7/11: no se suman cupones, puntos ni referidos."}</div>
+<div style={{ background: "#2a2210", border: "1px solid #d4af37", borderRadius: "8px", padding: "12px 14px", marginBottom: "12px", color: "#f5d36b", fontSize: "13.5px", fontWeight: 700 }}>{"🖤 Ya tenés el " + CYBER.pct + "% de Black Friday aplicado en los precios (y " + CYBER.pct3 + "% si llevás " + CYBER.min3 + " perfumes). Es el único descuento activo hasta el 1/12: no se suman cupones, puntos ni referidos."}</div>
 ) : (
 <>
 <div style={S.cartPointsBox}>{user ? (<>{customerPoints !== null && (<div style={{ color: "#d4af37", fontSize: 13 }}>Tenes {customerPoints} puntos ({formatPrice(pointsToDiscount(customerPoints))} disponibles){pointsToDiscount(customerPoints) > 0 && (<label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, color: "#fff" }}><input type="checkbox" checked={redeemPoints} onChange={e => setRedeemPoints(e.target.checked)} />Usar mis puntos en este pedido</label>)}</div>)}<button style={{ ...S.btnOutline, width: "100%", marginTop: 8 }} onClick={() => loadMyPoints(user.uid)} disabled={pointsLoading}>{pointsLoading ? "Consultando..." : "Actualizar mis puntos"}</button>{referralCode && (<div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #2b2b2b" }}><p style={{ color: "#bdbdbd", fontSize: 12, margin: "0 0 4px" }}>Tu codigo de referido: <strong style={{ color: "#fff" }}>{referralCode}</strong></p><a href={"https://wa.me/?text=" + encodeURIComponent("Te invito a comprar en Esencia Perfumeria! Usa mi codigo " + referralCode + " y ambos recibimos $1.000 de descuento en tu primera compra. https://www.esenciaperfumeria.com.ar")} target="_blank" rel="noreferrer" style={{ color: "#d4af37", fontSize: 12, textDecoration: "underline" }}>Compartir con un amigo y ganar $1.000</a></div>)}</>) : (<button style={{ ...S.btnOutline, width: "100%" }} onClick={() => { setAccountMode("login"); setAccountError(""); setShowAccountModal(true); }}>Ingresa para sumar/usar puntos</button>)}</div>
@@ -6050,8 +6069,8 @@ return (
 {cuponEval.motivo === "no_encontrado" && "Ese codigo no existe."}
 {cuponEval.motivo === "inactivo" && "Ese cupon ya no esta activo."}
 {cuponEval.motivo === "vencido" && "Ese cupon ya vencio."}
-{cuponEval.motivo === "cyber_solo" && "Durante el CyberMonday el " + CYBER.pct + "% ya aplicado es el unico descuento: los cupones no se suman."}
-{cuponEval.motivo === "cyber" && "No hace falta el codigo: el " + CYBER.pct + "% de CyberMonday se aplica solo en los precios hasta el 7 de noviembre."}
+{cuponEval.motivo === "cyber_solo" && "Durante el Black Friday el descuento ya aplicado es el unico activo: los cupones no se suman."}
+{cuponEval.motivo === "cyber" && "No hace falta el codigo: el descuento de Black Friday se aplica solo en los precios hasta el 1 de diciembre."}
 {cuponEval.motivo === "minimo" && cuponEval.cupon && ("Necesitas una compra minima de " + formatPrice(cuponEval.cupon.minCompra) + " para usar este cupon.")}
 </p>
 ))}
@@ -6179,7 +6198,7 @@ return (
 </div>
 )}
 {cyberOn && !showCart && !consultaModal && (
-<button type="button" onClick={() => abrirConsulta("general")} style={{ position: "fixed", left: "14px", bottom: "14px", zIndex: 90, background: "#25D366", color: "#fff", border: "none", borderRadius: "28px", padding: "12px 18px", fontSize: "14px", fontWeight: 800, cursor: "pointer", boxShadow: "0 6px 18px rgba(0,0,0,0.35)" }}>💬 Pedir mi Cyber por WhatsApp</button>
+<button type="button" onClick={() => abrirConsulta("general")} style={{ position: "fixed", left: "14px", bottom: "14px", zIndex: 90, background: "#25D366", color: "#fff", border: "none", borderRadius: "28px", padding: "12px 18px", fontSize: "14px", fontWeight: 800, cursor: "pointer", boxShadow: "0 6px 18px rgba(0,0,0,0.35)" }}>💬 Consultá tu Black Friday por WhatsApp</button>
 )}
 <button className="gs-assistant-btn" style={S.assistantBtn} onClick={() => setAssistantOpen(!assistantOpen)} title="Asistente virtual">
 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0f0f0f" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
