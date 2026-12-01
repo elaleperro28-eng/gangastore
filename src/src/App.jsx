@@ -91,7 +91,7 @@ return () => { cancelado = true; if (timer) clearInterval(timer); if (unsub) uns
 //    panel se ve mas seguro pero la base de datos todavia queda abierta por detras.
 const ADMIN_EMAIL = "elaleperro28@gmail.com";
 const BANK_TRANSFER_INFO = { banco: "Banco Galicia", titular: "Alejo Francisco Ciulo", cuil: "20-46743275-4", cbu: "0070082530004087084624", alias: "esencia.bahia" };
-// BLACK FRIDAY Esencia 2026: del miercoles 25/11 al martes 1/12 (hora de Argentina).
+// BLACK FRIDAY Esencia 2026: del miercoles 25/11 al lunes 7/12 (hora de Argentina).
 // (El nombre interno de las variables sigue siendo "cyber" porque reutiliza el sistema del Cyber.)
 // Desde el 20/11 la web muestra el anuncio con cuenta regresiva. Durante la campania:
 //   - 10% OFF automatico (sin codigo) en todos los precios
@@ -101,10 +101,10 @@ const CYBER = {
   code: "BLACKFRIDAY", pct: 10, pct3: 15, min3: 3,
   anuncio: Date.parse("2026-11-20T00:00:00-03:00"),
   inicio: Date.parse("2026-11-25T00:00:00-03:00"),
-  fin: Date.parse("2026-12-01T23:59:59-03:00"),
-  inicioISO: "2026-11-25T00:00:00-03:00", finISO: "2026-12-01T23:59:59-03:00",
+  fin: Date.parse("2026-12-07T23:59:59-03:00"),
+  inicioISO: "2026-11-25T00:00:00-03:00", finISO: "2026-12-07T23:59:59-03:00",
 };
-// Descuento Black Friday: se aplica solo en los precios (sin codigo) del 25/11 al 1/12.
+// Descuento Black Friday: se aplica solo en los precios (sin codigo) del 25/11 al 7/12.
 // No incluye Gift Cards ni combos armados (ya tienen precio especial).
 const cyberEligible = (p) => !!p && !esGiftCard(p) && !p.isCombo;
 // Durante el Cyber el 10% es el UNICO descuento: no se suman cupones, combos, puntos ni referidos.
@@ -4440,7 +4440,7 @@ const mover = (idx, dir) => { const a = [...ids]; const n = idx + dir; if (n < 0
 return (
 <div style={{ ...S.adminCard, marginBottom: "24px" }}>
 <h3 style={{ margin: "0 0 6px" }}>🔥 Ofertas Black Friday (sección del inicio)</h3>
-<p style={{ margin: "0 0 16px", color: "#bdbdbd", fontSize: "13px" }}>Elegí hasta 8 perfumes para mostrar en la sección "Ofertas Black Friday" del inicio, hasta el 1 de diciembre. Si no elegís ninguno, se muestran los que tienen precio en oferta.</p>
+<p style={{ margin: "0 0 16px", color: "#bdbdbd", fontSize: "13px" }}>Elegí hasta 8 perfumes para mostrar en la sección "Ofertas Black Friday" del inicio, hasta el 7 de diciembre. Si no elegís ninguno, se muestran los que tienen precio en oferta.</p>
 <input type="text" placeholder="Buscar perfume para agregar..." value={cyberSearch} onChange={e => setCyberSearch(e.target.value)} style={{ ...S.input, marginBottom: "8px" }} />
 {resultados.length > 0 && (
 <div style={{ background: "#0f0f0f", border: "1px solid #2b2b2b", borderRadius: "8px", marginBottom: "10px", overflow: "hidden" }}>
@@ -5156,7 +5156,7 @@ const cyberFase = nowTick >= CYBER.fin ? null : (nowTick >= CYBER.inicio ? "on" 
 const bannerView = cyberFase === "on"
   ? { bannerEnabled: true, bannerTexto: "🖤 BLACK FRIDAY · " + CYBER.pct + "% OFF ya aplicado en todos los precios · " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes · termina en", bannerFechaObjetivo: CYBER.finISO, bannerLink: "/?filtro=todos", bannerCtaLabel: "Ver ofertas" }
   : cyberFase === "pre"
-  ? { bannerEnabled: true, bannerTexto: "🖤 BLACK FRIDAY en Esencia · del 25/11 al 1/12 · " + CYBER.pct + "% OFF en toda la tienda y " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes · empieza en", bannerFechaObjetivo: CYBER.inicioISO, bannerLink: "/?filtro=todos", bannerCtaLabel: "Ver perfumes" }
+  ? { bannerEnabled: true, bannerTexto: "🖤 BLACK FRIDAY en Esencia · del 25/11 al 7/12 · " + CYBER.pct + "% OFF en toda la tienda y " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes · empieza en", bannerFechaObjetivo: CYBER.inicioISO, bannerLink: "/?filtro=todos", bannerCtaLabel: "Ver perfumes" }
   : bannerConfig;
 
 return (
@@ -5235,7 +5235,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <h1 className="gs-hero-title" style={S.heroMainTitle}>Perfumería en Bahía Blanca</h1>
 <p style={S.heroSub}>Más de 300 fragancias · Diseñador · Árabes · Nicho</p>
 <div style={S.heroTrustRow} className="gs-hero-trust-row">
-{cyberFase && <span style={{ ...S.heroTrustBadge, background: "rgba(212,175,55,0.22)", border: "1px solid #d4af37", color: "#f5e3a1", fontWeight: 800 }}>{cyberFase === "on" ? "🖤 Black Friday: " + CYBER.pct + "% OFF en todo · " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes" : "🖤 Black Friday del 25/11 al 1/12"}</span>}
+{cyberFase && <span style={{ ...S.heroTrustBadge, background: "rgba(212,175,55,0.22)", border: "1px solid #d4af37", color: "#f5e3a1", fontWeight: 800 }}>{cyberFase === "on" ? "🖤 Black Friday: " + CYBER.pct + "% OFF en todo · " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes" : "🖤 Black Friday del 25/11 al 7/12"}</span>}
 <span style={S.heroTrustBadge}>✔ 100% Originales</span>
 <span style={S.heroTrustBadge}>🚚 Envío gratis en Bahía Blanca</span>
 <span style={S.heroTrustBadge}>📦 Envíos a todo el país</span>
@@ -5264,7 +5264,7 @@ return (
 <div style={{ background: "linear-gradient(135deg, #1a1405, #2a2210)", border: "1px solid #d4af37", borderRadius: "16px", padding: "20px 16px" }}>
 <div style={{ textAlign: "center", marginBottom: "16px" }}>
 <div style={{ color: "#d4af37", fontWeight: 800, fontSize: "22px", fontFamily: "'Playfair Display', serif" }}>🖤 Ofertas Black Friday</div>
-<div style={{ color: "#e8ddc0", fontSize: "14px", marginTop: "6px" }}>{enCurso ? CYBER.pct + "% OFF ya aplicado en los precios (" + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes) · hasta el martes 1/12 a las 23:59" : "Empieza en " + (dI > 0 ? dI + (dI === 1 ? " día " : " días ") : "") + hI + " h · " + CYBER.pct + "% OFF automático en todos los precios (" + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes) del 25/11 al 1/12"}</div>
+<div style={{ color: "#e8ddc0", fontSize: "14px", marginTop: "6px" }}>{enCurso ? CYBER.pct + "% OFF ya aplicado en los precios (" + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes) · hasta el lunes 7/12 a las 23:59" : "Empieza en " + (dI > 0 ? dI + (dI === 1 ? " día " : " días ") : "") + hI + " h · " + CYBER.pct + "% OFF automático en todos los precios (" + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes) del 25/11 al 7/12"}</div>
 </div>
 <div style={S.grid} className="product-grid">
 {picks.map(pp => (
@@ -6057,7 +6057,7 @@ return (
 <p style={{ color: "#8a8a8a", fontSize: 12, margin: "-8px 0 12px" }}>* Campos obligatorios para poder pedir por WhatsApp</p>
 <div style={S.checkoutSectionTitle}>🎁 Descuentos y beneficios</div>
 {cyberOn ? (
-<div style={{ background: "#2a2210", border: "1px solid #d4af37", borderRadius: "8px", padding: "12px 14px", marginBottom: "12px", color: "#f5d36b", fontSize: "13.5px", fontWeight: 700 }}>{"🖤 Ya tenés el " + CYBER.pct + "% de Black Friday aplicado en los precios (y " + CYBER.pct3 + "% si llevás " + CYBER.min3 + " perfumes). Es el único descuento activo hasta el 1/12: no se suman cupones, puntos ni referidos."}</div>
+<div style={{ background: "#2a2210", border: "1px solid #d4af37", borderRadius: "8px", padding: "12px 14px", marginBottom: "12px", color: "#f5d36b", fontSize: "13.5px", fontWeight: 700 }}>{"🖤 Ya tenés el " + CYBER.pct + "% de Black Friday aplicado en los precios (y " + CYBER.pct3 + "% si llevás " + CYBER.min3 + " perfumes). Es el único descuento activo hasta el 7/12: no se suman cupones, puntos ni referidos."}</div>
 ) : (
 <>
 <div style={S.cartPointsBox}>{user ? (<>{customerPoints !== null && (<div style={{ color: "#d4af37", fontSize: 13 }}>Tenes {customerPoints} puntos ({formatPrice(pointsToDiscount(customerPoints))} disponibles){pointsToDiscount(customerPoints) > 0 && (<label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, color: "#fff" }}><input type="checkbox" checked={redeemPoints} onChange={e => setRedeemPoints(e.target.checked)} />Usar mis puntos en este pedido</label>)}</div>)}<button style={{ ...S.btnOutline, width: "100%", marginTop: 8 }} onClick={() => loadMyPoints(user.uid)} disabled={pointsLoading}>{pointsLoading ? "Consultando..." : "Actualizar mis puntos"}</button>{referralCode && (<div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #2b2b2b" }}><p style={{ color: "#bdbdbd", fontSize: 12, margin: "0 0 4px" }}>Tu codigo de referido: <strong style={{ color: "#fff" }}>{referralCode}</strong></p><a href={"https://wa.me/?text=" + encodeURIComponent("Te invito a comprar en Esencia Perfumeria! Usa mi codigo " + referralCode + " y ambos recibimos $1.000 de descuento en tu primera compra. https://www.esenciaperfumeria.com.ar")} target="_blank" rel="noreferrer" style={{ color: "#d4af37", fontSize: 12, textDecoration: "underline" }}>Compartir con un amigo y ganar $1.000</a></div>)}</>) : (<button style={{ ...S.btnOutline, width: "100%" }} onClick={() => { setAccountMode("login"); setAccountError(""); setShowAccountModal(true); }}>Ingresa para sumar/usar puntos</button>)}</div>
@@ -6070,7 +6070,7 @@ return (
 {cuponEval.motivo === "inactivo" && "Ese cupon ya no esta activo."}
 {cuponEval.motivo === "vencido" && "Ese cupon ya vencio."}
 {cuponEval.motivo === "cyber_solo" && "Durante el Black Friday el descuento ya aplicado es el unico activo: los cupones no se suman."}
-{cuponEval.motivo === "cyber" && "No hace falta el codigo: el descuento de Black Friday se aplica solo en los precios hasta el 1 de diciembre."}
+{cuponEval.motivo === "cyber" && "No hace falta el codigo: el descuento de Black Friday se aplica solo en los precios hasta el 7 de diciembre."}
 {cuponEval.motivo === "minimo" && cuponEval.cupon && ("Necesitas una compra minima de " + formatPrice(cuponEval.cupon.minCompra) + " para usar este cupon.")}
 </p>
 ))}
