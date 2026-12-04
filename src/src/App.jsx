@@ -176,6 +176,8 @@ const ajustePlan = (lista, pct, paso) => {
 const NECESER_THRESHOLD = 150000;
 // Envio gratis a TODO el pais desde este total (ya con descuentos). En Bahia Blanca es gratis siempre.
 const ENVIO_GRATIS_PAIS = 350000;
+// Descuento por pagar con transferencia o efectivo (pedidos por WhatsApp). No se suma a Black Friday.
+const TRANSFERENCIA_PCT = 5;
 const DECANT_COMBO_MIN = 3;
 const DECANT_COMBO_DISCOUNT_PCT = 0.05;
 // Integracion con Nave (Banco Galicia) probada en Sandbox y en Produccion:
@@ -1143,6 +1145,18 @@ if (d.startsWith("00")) d = d.slice(2);
 if (d.startsWith("54")) { if (!d.startsWith("549") && d.length === 12) d = "549" + d.slice(2); }
 else { d = d.replace(/^0/, ""); if (d.length === 10) d = "549" + d; else return null; }
 const msg = p.origen === "consulta_whatsapp" ? "Hola" + (p.nombre ? " " + p.nombre : "") + "! 💛 Te escribimos de Esencia Perfumeria. Vimos tu consulta y queremos ayudarte a concretar tu compra." : "Hola" + (p.nombre ? " " + p.nombre : "") + "! 💛 Te escribimos de Esencia Perfumeria por tu pedido" + (p.orderId ? " " + p.orderId : "") + ". Ya lo tenemos y queremos coordinar el envio. Gracias por tu compra!";
+return "https://wa.me/" + d + "?text=" + encodeURIComponent(msg);
+};
+// Pedido de reseña en 1 clic: WhatsApp con el mensaje ya armado y el link /opinar con el nombre precargado.
+const waLinkResena = (p) => {
+let d = String(p.telefono || "").replace(/\D/g, "");
+if (!d) return null;
+if (d.startsWith("00")) d = d.slice(2);
+if (d.startsWith("54")) { if (!d.startsWith("549") && d.length === 12) d = "549" + d.slice(2); }
+else { d = d.replace(/^0/, ""); if (d.length === 10) d = "549" + d; else return null; }
+const primerNombre = String(p.nombre || "").trim().split(/\s+/)[0] || "";
+const link = window.location.origin + "/opinar" + (p.nombre ? "?nombre=" + encodeURIComponent(String(p.nombre).trim()) : "");
+const msg = "Hola" + (primerNombre ? " " + primerNombre : "") + "! Gracias por tu compra en Esencia Perfumeria 💛 Nos encantaria conocer tu opinion sobre la atencion y la entrega de tu pedido. Nos ayudarias muchisimo si nos dejas tu reseña (con una foto de tu perfume) aca: " + link;
 return "https://wa.me/" + d + "?text=" + encodeURIComponent(msg);
 };
 const [pedidosSearch, setPedidosSearch] = useState("");
@@ -2876,6 +2890,13 @@ const cuponDiscount = cuponEval.discount;
 const cyberDiscount = cyberDescuentoDe(cart);
 const cyberPerf = cyberPerfumeQty(cart);
 const finalTotal = Math.max(totalCart - discountFromPoints - decantComboDiscount - perfumeComboDiscount - cuponDiscount - cyberDiscount, 0);
+// 5% por pagar con transferencia o efectivo: sobre el total final, sin Gift Cards; no se suma a Black Friday.
+const transfGiftSub = cart.filter(esGiftCard).reduce((a, i) => a + (Number(i.precio) || 0) * i.qty, 0);
+const transfBase = Math.max(finalTotal - transfGiftSub, 0);
+const transfDisponible = !cyberOn && transfBase > 0;
+const transfPotencial = transfDisponible ? Math.round(transfBase * TRANSFERENCIA_PCT / 100) : 0;
+const transfDiscount = (paymentMethod === "transferencia" || paymentMethod === "efectivo") ? transfPotencial : 0;
+const totalAPagar = Math.max(finalTotal - transfDiscount, 0);
 // El neceser de regalo se mide sobre el total FINAL que ve el cliente (ya con descuentos).
 const neceserRemaining = Math.max(NECESER_THRESHOLD - finalTotal, 0);
 const neceserReached = neceserRemaining <= 0 && finalTotal > 0;
@@ -3178,10 +3199,22 @@ setReferralCredit(Math.max(referralCredit - 1000, 0));
 setReferralPendingIds(referralPendingIds.slice(1));
 } catch (e) { console.error("REFERRAL_REDEEM_ERROR", e); }
 }
+let transferUsado = 0;
+if ((paymentMethod === "transferencia" || paymentMethod === "efectivo") && !cyberSolo()) {
+const giftSubUsed = cartUsed.filter(esGiftCard).reduce((acc, i) => acc + (Number(i.precio) || 0) * i.qty, 0);
+const baseTransf = Math.max(totalCartUsed - usedDiscount - giftSubUsed, 0);
+transferUsado = Math.round(baseTransf * TRANSFERENCIA_PCT / 100);
+if (transferUsado > 0) {
+usedDiscount += transferUsado;
+msg += " - Descuento " + TRANSFERENCIA_PCT + "% por pagar con " + (paymentMethod === "transferencia" ? "transferencia" : "efectivo") + ": " + formatPrice(transferUsado) + " (ya incluido en el total)";
+}
+}
 const totalAEnviar = Math.max(totalCartUsed - usedDiscount, 0);
+// Neceser y envio gratis se miden antes del descuento por transferencia/efectivo, para no penalizar ese medio de pago.
+const totalBeneficios = totalAEnviar + transferUsado;
 msg += " - Total: " + formatPrice(totalAEnviar);
-if (totalAEnviar >= NECESER_THRESHOLD) msg += " - 🎁 Corresponde neceser de regalo (el total del pedido llega a " + formatPrice(NECESER_THRESHOLD) + ")";
-if (totalAEnviar >= ENVIO_GRATIS_PAIS || cartUsed.some(i => i.isCombo && i.envioGratis)) msg += " - 🚚 Corresponde envío gratis a todo el país";
+if (totalBeneficios >= NECESER_THRESHOLD) msg += " - 🎁 Corresponde neceser de regalo (el total del pedido llega a " + formatPrice(NECESER_THRESHOLD) + ")";
+if (totalBeneficios >= ENVIO_GRATIS_PAIS || cartUsed.some(i => i.isCombo && i.envioGratis)) msg += " - 🚚 Corresponde envío gratis a todo el país";
 // Registro del pedido para el panel de administracion. No confirma que la
 // transferencia o el efectivo se hayan cobrado de verdad (eso lo coordina el
 // negocio por WhatsApp); solo deja constancia de que el pedido se mando.
@@ -3191,6 +3224,7 @@ items: cartUsed.map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, pre
 subtotal: totalCartUsed,
 descuento: usedDiscount,
 total: totalAEnviar,
+descuentoTransferencia: transferUsado,
 cuponCodigo: cuponUsado.cupon ? cuponUsado.cupon.id : null,
 medioPago: paymentMethod,
 origen: "whatsapp",
@@ -3202,7 +3236,7 @@ localidad: customerLocality.trim(),
 referencia: customerReference.trim() || null,
 telefono: customerPhone.trim(),
 esRegalo: !!isGift,
-neceserRegalo: totalAEnviar >= NECESER_THRESHOLD,
+neceserRegalo: totalBeneficios >= NECESER_THRESHOLD,
 cyberDescuento: cyberUsadoWa || 0,
 uid: user ? user.uid : null,
 orderId,
@@ -3481,7 +3515,7 @@ const SkeletonCard = () => (
 const assistantFaqs = [
 { q: "Como comprar", a: "Elegi el producto que te guste, toca 'Agregar al Carrito' y despues 'Pedir por WhatsApp' para confirmar el pedido. Asi de facil!" },
 { q: "Envios", a: "Hacemos envio gratis dentro de Bahia Blanca. Enviamos a todo el pais: el envio es gratis en compras desde $350.000 (con el descuento ya aplicado); por debajo de ese monto coordinamos el costo por WhatsApp. En compras desde $150.000 en productos te llevas un neceser de regalo." },
-{ q: "Formas de pago", a: "Aceptamos tarjeta de debito y de credito (con tarjeta de credito podes pagar en cuotas; el interes lo calcula tu banco), Mercado Pago y Nave. Tambien coordinamos efectivo o transferencia por WhatsApp." },
+{ q: "Formas de pago", a: "Aceptamos tarjeta de debito y de credito (con tarjeta de credito podes pagar en cuotas; el interes lo calcula tu banco), Mercado Pago y Nave. Tambien coordinamos efectivo o transferencia por WhatsApp, con 5% de descuento extra pagando de esa forma (no se suma a campañas como Black Friday)." },
 { q: "Stock y por pedido", a: "Los productos 'En Stock' se entregan de inmediato. Los que dicen 'Por Pedido' muestran en su tarjeta cuantos dias habiles tardan en llegar." },
 { q: "No encuentro lo que busco", a: "No hay problema! Si no encontras la fragancia que buscas, escribinos por WhatsApp contandonos que necesitas y te ayudamos a conseguirla o pedirla especialmente para vos." },
 { q: "Programa de Referidos", a: "Invita a un amigo: compartile tu codigo desde Mi Cuenta y cuando lo use en su pedido, ambos reciben $1.000 de descuento." },
@@ -4266,6 +4300,7 @@ return (
 {fila("Referencia", p.referencia)}
 {fila("Pedido N°", p.orderId || p.id)}
 {wa && <a href={wa} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: "8px", background: "#25D366", color: "#fff", padding: "9px 14px", borderRadius: "6px", textDecoration: "none", fontSize: "13px", fontWeight: 700 }}>💬 Escribirle por WhatsApp</a>}
+{!esConsulta && p.estado !== "no_concreto" && waLinkResena(p) && <div style={{ marginTop: "8px" }}><a href={waLinkResena(p)} target="_blank" rel="noreferrer" onClick={() => { updateDoc(doc(db, "pedidos", p.id), { resenaPedida: serverTimestamp() }).catch(e => console.error("RESENA_PEDIDA_ERROR", e)); }} style={{ display: "inline-block", background: "transparent", color: "#d4af37", border: "1px solid #d4af37", padding: "8px 14px", borderRadius: "6px", textDecoration: "none", fontSize: "13px", fontWeight: 700 }}>⭐ Pedirle una reseña por WhatsApp</a>{p.resenaPedida && <span style={{ color: "#9ddb9d", fontSize: "12px", marginLeft: "10px" }}>Ya se le pidió</span>}</div>}
 {!wa && p.telefono && <div style={{ color: "#bdbdbd", fontSize: "12px", marginTop: "6px" }}>Revisá el formato del teléfono para abrir WhatsApp.</div>}
 {items.some(it => esGiftCard(it)) && (
 <div style={{ marginTop: "10px", background: "#10241a", border: "1px solid #25D366", borderRadius: "8px", padding: "10px 12px", fontSize: "13px", color: "#25D366", fontWeight: 700 }}>🎁 Este pedido incluye una Gift Card: enviarle la tarjeta al cliente.</div>
@@ -4273,7 +4308,7 @@ return (
 {p.neceserRegalo && (
 <div style={{ marginTop: "10px", background: "#2a2210", border: "1px solid #d4af37", borderRadius: "8px", padding: "10px 12px", fontSize: "13px", color: "#d4af37", fontWeight: 700 }}>🎁 Incluir neceser de regalo (compra desde {formatPrice(NECESER_THRESHOLD)})</div>
 )}
-{(Number(p.total) || 0) >= ENVIO_GRATIS_PAIS && (
+{((Number(p.total) || 0) + (Number(p.descuentoTransferencia) || 0)) >= ENVIO_GRATIS_PAIS && (
 <div style={{ marginTop: "10px", background: "#10241a", border: "1px solid #7ea87a", borderRadius: "8px", padding: "10px 12px", fontSize: "13px", color: "#9ddb9d", fontWeight: 700 }}>🚚 Envío gratis a todo el país (compra desde {formatPrice(ENVIO_GRATIS_PAIS)})</div>
 )}
 {p.esRegalo && (
@@ -5076,7 +5111,7 @@ style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14p
 <button
 onClick={() => {
 const itemsTxt = c.carrito.slice(0, 4).map(i => (i.nombre || "Producto") + (i.qty > 1 ? " x" + i.qty : "")).join(", ") + (c.carrito.length > 4 ? "..." : "");
-const msg = "Hola" + (c.nombre ? " " + c.nombre : "") + "! 💛 Te escribimos de Esencia Perfumeria porque vimos que dejaste en tu carrito " + itemsTxt + " sin terminar la compra. Si tenes alguna duda te ayudamos a resolverla, o si queres avanzar te lo dejamos reservado.";
+const msg = "Hola" + (c.nombre ? " " + c.nombre : "") + "! 💛 Te escribimos de Esencia Perfumeria porque vimos que dejaste en tu carrito " + itemsTxt + " sin terminar la compra. Si tenes alguna duda te ayudamos a resolverla, o si queres avanzar te lo dejamos reservado. Te dejamos el link para retomarlo: https://www.esenciaperfumeria.com.ar";
 window.open("https://wa.me/" + c.telefono.replace(/\D/g, "") + "?text=" + encodeURIComponent(msg), "_blank");
 updateDoc(doc(db, "carritosClientes", c.id), { recordatorioEnviado: serverTimestamp() }).catch(e => console.error("CARRITO_RECORDATORIO_ERROR", e));
 }}
@@ -5565,6 +5600,8 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 .gs-hero-btn-primary,.gs-hero-btn-secondary{transition:transform .25s ease, box-shadow .25s ease, background .25s ease;}
 .gs-hero-btn-primary:hover{transform:translateY(-3px) scale(1.03);box-shadow:0 14px 32px rgba(212,175,55,0.5);}
 .gs-hero-btn-secondary:hover{transform:translateY(-3px) scale(1.03);background:rgba(255,255,255,0.16);}
+.gs-c-transf{font-size:12.5px;font-weight:800;color:#9ddb9d;margin:-2px 0 6px;line-height:1.3;}
+.gs-c-transf .s{display:none;}
 @media (max-width:700px){
 .gs-assistant-btn{width:48px !important;height:48px !important;right:14px !important;bottom:14px !important;font-size:16px !important;}
 .product-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px 8px !important;}
@@ -5579,6 +5616,10 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 .product-grid .gs-c-badges{gap:3px 8px !important;margin-bottom:7px !important;}
 .product-grid .gs-c-badges > span{font-size:10.5px !important;padding:2px 7px !important;}
 .product-grid .gs-c-rate{display:none !important;}
+.product-grid .gs-c-transf{font-size:10.5px !important;margin:-2px 0 6px !important;white-space:nowrap;}
+.product-grid .gs-c-transf .e{display:none !important;}
+.product-grid .gs-c-transf .l{display:none !important;}
+.product-grid .gs-c-transf .s{display:inline !important;}
 .product-grid .add-cart-btn{font-size:12.5px !important;padding:9px 6px !important;}
 .product-grid .gs-c-decant{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px !important;padding-top:8px !important;}
 .product-grid .gs-c-decant-t{flex:1 1 100%;font-size:11px !important;margin:0 !important;}
@@ -5703,7 +5744,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <button className="gs-hero-btn-primary" style={S.heroBtnPrimary} onClick={irARegalos}>Comprá tu regalo</button>
 <button className="gs-hero-btn-secondary" style={S.heroBtnSecondary} onClick={() => { setQuizStep(0); setQuizAnswers({ genero: "", ocasion: "", aroma: "", tipo: "" }); setShowQuiz(true); }}>🧭 Elegí según tu personalidad</button>
 </div>
-<div className="gs-hn-trust"><span>✔ 100% Originales</span><span>🚚 Envío gratis en Bahía Blanca</span><span>📦 Envío gratis al país desde $350.000</span>{avgRating && <span>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"}</span>}</div>
+<div className="gs-hn-trust"><span>✔ 100% Originales</span><span>🚚 Envío gratis en Bahía Blanca</span><span>📦 Envío gratis al país desde $350.000</span>{!cyberOn && <span>💸 {TRANSFERENCIA_PCT}% OFF con transferencia o efectivo</span>}{avgRating && <span>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"}</span>}</div>
 </div>
 <HeroFeed items={heroItems} />
 </div>
@@ -5752,6 +5793,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <span style={S.heroTrustBadge}>✔ 100% Originales</span>
 <span style={S.heroTrustBadge}>🚚 Envío gratis en Bahía Blanca</span>
 <span style={S.heroTrustBadge}>📦 Envío gratis al país desde $350.000</span>
+{!cyberOn && <span style={S.heroTrustBadge}>💸 {TRANSFERENCIA_PCT}% OFF con transferencia o efectivo</span>}
 <span style={S.heroTrustBadge}>🎁 Neceser de regalo desde $150.000</span>
 <span style={S.heroTrustBadge}>💳 Débito y crédito en cuotas (interés según tu banco)</span>
 {avgRating && <span style={S.heroTrustBadge}>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"}</span>}
@@ -5998,6 +6040,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 {getDiscountPercent(product) && <span style={S.discountBadge}>-{getDiscountPercent(product)}%</span>}
 </>)}
 </div>
+{!cyberOn && !esGiftCard(product) && Number(getProductPrice(product)) > 0 && getProductDisp(product) !== "agotado" && <div className="gs-c-transf"><span className="e">💸 </span>{formatPrice(Math.round(getProductPrice(product) * (100 - TRANSFERENCIA_PCT) / 100))} <span className="l">con transferencia o efectivo</span><span className="s">transf./efectivo</span></div>}
 <div className="gs-c-badges" style={S.badgeRow}>
 {getProductDisp(product) === "stock"
 ? <span style={S.badgeStock}><span style={S.badgeStockDot}></span>En Stock</span>
@@ -6240,7 +6283,7 @@ return pdpPhotos.length > 1 && (
 {getDiscountPercent(selectedProduct) && <span style={S.discountBadge}>-{getDiscountPercent(selectedProduct)}%</span>}
 </>)}
 </div>
-<div style={{ fontSize: "13px", color: "#bdbdbd", lineHeight: 1.5, margin: "4px 0 10px" }}>💳 Débito o crédito en cuotas (el interés lo calcula tu banco)<br />📦 Envío gratis a todo el país desde {formatPrice(ENVIO_GRATIS_PAIS)}</div>
+<div style={{ fontSize: "13px", color: "#bdbdbd", lineHeight: 1.5, margin: "4px 0 10px" }}>{!cyberOn && !esGiftCard(selectedProduct) && Number(getProductPrice(selectedProduct)) > 0 && <><span style={{ color: "#9ddb9d", fontWeight: 700 }}>💸 {formatPrice(Math.round(getProductPrice(selectedProduct) * (100 - TRANSFERENCIA_PCT) / 100))} con transferencia o efectivo ({TRANSFERENCIA_PCT}% OFF)</span><br /></>}💳 Débito o crédito en cuotas (el interés lo calcula tu banco)<br />📦 Envío gratis a todo el país desde {formatPrice(ENVIO_GRATIS_PAIS)}</div>
 {getProductDisp(selectedProduct) === "stock"
 ? <span style={S.badgeStock}><span style={S.badgeStockDot}></span>En Stock - Disponible ahora</span>
 : getProductDisp(selectedProduct) === "agotado"
@@ -6608,7 +6651,7 @@ return (
 )}
 <button type="button" onClick={() => abrirConsulta("carrito")} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", padding: "11px", marginBottom: "16px", fontSize: "14px", fontWeight: "700", borderRadius: "8px", border: "1px solid #25D366", background: "transparent", color: "#25D366", textDecoration: "none", boxSizing: "border-box" , cursor: "pointer" }}>💬 Prefiero consultar este carrito por WhatsApp</button>
 <div style={{ borderTop: "1px solid #2b2b2b", paddingTop: "16px", marginTop: "16px" }}>
-<div style={{ fontSize: "20px", fontWeight: "bold", marginBottom: "16px" }}>Total: {formatPrice(finalTotal)}{discountFromPoints > 0 && <span style={{ color: "#d4af37", fontSize: 13, display: "block" }}>(incluye descuento de {formatPrice(discountFromPoints)} por puntos)</span>}{decantComboDiscount > 0 && <span style={{ color: "#7ea87a", fontSize: 13, display: "block" }}>(incluye {formatPrice(decantComboDiscount)} OFF por set de decants)</span>}{perfumeComboDiscount > 0 && <span style={{ color: "#7ea87a", fontSize: 13, display: "block" }}>(incluye {formatPrice(perfumeComboDiscount)} OFF por combo de perfumes)</span>}{cyberDiscount > 0 && <span style={{ color: "#f5d36b", fontSize: 13, display: "block" }}>(incluye {formatPrice(cyberDiscount)} OFF de Black Friday {cyberPctDe(cart)}%)</span>}{cuponDiscount > 0 && <span style={{ color: "#9ddb9d", fontSize: 13, display: "block" }}>(incluye {formatPrice(cuponDiscount)} OFF por cupon {cuponEval.cupon && cuponEval.cupon.id})</span>}</div>
+<div style={{ fontSize: "20px", fontWeight: "bold", marginBottom: "16px" }}>Total: {formatPrice(totalAPagar)}{transfDiscount > 0 && <span style={{ color: "#9ddb9d", fontSize: 13, display: "block" }}>(incluye {TRANSFERENCIA_PCT}% OFF por pagar con {paymentMethod === "transferencia" ? "transferencia" : "efectivo"}: -{formatPrice(transfDiscount)})</span>}{transfPotencial > 0 && transfDiscount === 0 && paymentMethod !== "nave" && <span style={{ color: "#9ddb9d", fontSize: 13, display: "block" }}>💸 Pagando con transferencia o efectivo: {formatPrice(finalTotal - transfPotencial)} ({TRANSFERENCIA_PCT}% OFF)</span>}{discountFromPoints > 0 && <span style={{ color: "#d4af37", fontSize: 13, display: "block" }}>(incluye descuento de {formatPrice(discountFromPoints)} por puntos)</span>}{decantComboDiscount > 0 && <span style={{ color: "#7ea87a", fontSize: 13, display: "block" }}>(incluye {formatPrice(decantComboDiscount)} OFF por set de decants)</span>}{perfumeComboDiscount > 0 && <span style={{ color: "#7ea87a", fontSize: 13, display: "block" }}>(incluye {formatPrice(perfumeComboDiscount)} OFF por combo de perfumes)</span>}{cyberDiscount > 0 && <span style={{ color: "#f5d36b", fontSize: 13, display: "block" }}>(incluye {formatPrice(cyberDiscount)} OFF de Black Friday {cyberPctDe(cart)}%)</span>}{cuponDiscount > 0 && <span style={{ color: "#9ddb9d", fontSize: 13, display: "block" }}>(incluye {formatPrice(cuponDiscount)} OFF por cupon {cuponEval.cupon && cuponEval.cupon.id})</span>}</div>
 <div style={S.checkoutSectionTitle}>📦 Datos de envío</div>
 <div style={{ marginBottom: 12 }}>
 <input type="text" placeholder="Nombre y apellido *" value={customerName} onChange={e => { setCustomerName(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, marginBottom: 8, ...(checkoutError && !customerName.trim() ? { border: "1px solid #8b1a2a" } : {}) }} />
@@ -6652,11 +6695,11 @@ return (
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "transferencia" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
 <input type="radio" name="paymentMethod" checked={paymentMethod === "transferencia"} onChange={() => { setPaymentMethod("transferencia"); if (checkoutError) setCheckoutError(""); }} />
-🏦 Transferencia bancaria
+🏦 Transferencia bancaria{!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}
 </label>
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "efectivo" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
 <input type="radio" name="paymentMethod" checked={paymentMethod === "efectivo"} onChange={() => { setPaymentMethod("efectivo"); if (checkoutError) setCheckoutError(""); }} />
-💵 Efectivo (al momento de la entrega)
+💵 Efectivo (al momento de la entrega){!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}
 </label>
 {NAVE_ENABLED && (
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "nave" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
