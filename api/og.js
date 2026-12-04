@@ -26,6 +26,8 @@
 // coleccion "productos", lectura publica ya permitida) asi que no necesita
 // ninguna clave ni credencial nueva. Mismo patron que api/product-feed.js.
 
+import { manejarLanding } from "../lib/landing-render.js";
+
 const PROJECT_ID = "gangastore";
 const SITE_URL = "https://www.esenciaperfumeria.com.ar";
 
@@ -102,6 +104,11 @@ return html.replace(tagRegex, "");
 }
 
 export default async function handler(req, res) {
+// Paginas de aterrizaje SEO (ver lib/landing-render.js). Van por aca para no sumar una funcion mas (limite de 12 del plan de Vercel).
+if (req.query && req.query.landing) {
+  req.query.slug = req.query.landing;
+  return manejarLanding(req, res);
+}
 const host = req.headers["x-forwarded-host"] || req.headers.host;
 let baseHtml;
 try {
