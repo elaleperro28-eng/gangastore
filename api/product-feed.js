@@ -96,10 +96,22 @@ export default async function handler(req, res) {
         // correctos del producto en vez de los genericos de la home.
         const link = SITE_URL + productPath(p);
         const description = String(p.descripcion || p.nombre || "").slice(0, 5000);
+        // Datos extra que Merchant Center / Meta piden o valoran: categoria de
+        // Google (Perfumes y colonias), genero, fotos adicionales y, para los
+        // productos por encargo, la fecha estimada en que estan disponibles.
+        const generoMap = { masculino: "male", femenino: "female", unisex: "unisex" };
+        const gender = generoMap[String(p.genero || "").toLowerCase()];
+        const tipo = p.tipoPerfume === "arabe" ? "Perfumes árabes" : p.tipoPerfume === "disenador" ? "Perfumes de diseñador" : "Perfumes";
+        const extraImgs = [p.foto2, p.foto3].filter(Boolean).slice(0, 4);
+        let fechaDisp = "";
+        if (disp === "pedido") {
+          const dias = Number(p.diasHabiles) > 0 ? Number(p.diasHabiles) : 7;
+          fechaDisp = new Date(Date.now() + (dias + 2) * 86400000).toISOString().slice(0, 10) + "T00:00-03:00";
+        }
         return (
           "<item>\n" +
           "<g:id>" + esc(p.id) + "</g:id>\n" +
-          "<title>" + esc(p.nombre) + "</title>\n" +
+          "<title>" + esc(String(p.nombre).slice(0, 150)) + "</title>\n" +
           "<description>" + esc(description) + "</description>\n" +
           "<link>" + esc(link) + "</link>\n" +
           (image ? "<g:image_link>" + esc(image) + "</g:image_link>\n" : "") +
@@ -108,6 +120,12 @@ export default async function handler(req, res) {
           "<g:condition>new</g:condition>\n" +
           (p.marca ? "<g:brand>" + esc(String(p.marca).trim()) + "</g:brand>\n" : "") +
           "<g:identifier_exists>false</g:identifier_exists>\n" +
+          "<g:google_product_category>479</g:google_product_category>\n" +
+          "<g:product_type>" + esc(tipo) + "</g:product_type>\n" +
+          "<g:age_group>adult</g:age_group>\n" +
+          (gender ? "<g:gender>" + gender + "</g:gender>\n" : "") +
+          extraImgs.map((u) => "<g:additional_image_link>" + esc(u) + "</g:additional_image_link>\n").join("") +
+          (fechaDisp ? "<g:availability_date>" + fechaDisp + "</g:availability_date>\n" : "") +
           "</item>"
         );
       })
