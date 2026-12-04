@@ -5301,6 +5301,34 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <button key={k} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(k); }} style={{ flexShrink: 0, background: "transparent", color: "#e8ddc0", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
 ))}
 </div>
+<style>{`
+.gs-hero-btn-primary,.gs-hero-btn-secondary{transition:transform .25s ease, box-shadow .25s ease, background .25s ease;}
+.gs-hero-btn-primary:hover{transform:translateY(-3px) scale(1.03);box-shadow:0 14px 32px rgba(212,175,55,0.5);}
+.gs-hero-btn-secondary:hover{transform:translateY(-3px) scale(1.03);background:rgba(255,255,255,0.16);}
+@media (max-width:700px){
+.gs-assistant-btn{width:48px !important;height:48px !important;right:14px !important;bottom:14px !important;font-size:16px !important;}
+.product-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px 8px !important;}
+.product-grid .product-card{border-radius:12px !important;}
+.product-grid .card-img{padding:6px !important;aspect-ratio:1/1 !important;}
+.product-grid .fav-btn{width:28px !important;height:28px !important;top:6px !important;right:6px !important;font-size:15px !important;}
+.product-grid .gs-c-body{padding:9px 9px 11px !important;}
+.product-grid .gs-c-name{font-size:12.5px !important;line-height:1.3 !important;min-height:0 !important;margin-bottom:5px !important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.product-grid .gs-c-price{font-size:15px !important;margin-bottom:5px !important;gap:2px 6px !important;}
+.product-grid .gs-c-price > span:nth-child(n+2){font-size:10.5px !important;}
+.product-grid .gs-c-price > span:nth-child(4){display:none !important;}
+.product-grid .gs-c-badges{gap:3px 8px !important;margin-bottom:7px !important;}
+.product-grid .gs-c-badges > span{font-size:10.5px !important;padding:2px 7px !important;}
+.product-grid .gs-c-rate{display:none !important;}
+.product-grid .add-cart-btn{font-size:12.5px !important;padding:9px 6px !important;}
+.product-grid .gs-c-decant{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px !important;padding-top:8px !important;}
+.product-grid .gs-c-decant-t{flex:1 1 100%;font-size:11px !important;margin:0 !important;}
+.product-grid .gs-c-dbtn{flex:1 1 100%;min-width:0;margin-top:0 !important;font-size:11.5px !important;padding:6px 4px !important;white-space:nowrap;}
+.gs-catbar{flex-wrap:nowrap !important;overflow-x:auto;justify-content:flex-start !important;gap:8px !important;padding-bottom:6px;scrollbar-width:none;}
+.gs-catbar::-webkit-scrollbar{display:none;}
+.gs-catbar button{flex:0 0 auto;font-size:13px !important;padding:9px 16px !important;letter-spacing:.2px !important;white-space:nowrap;}
+.gs-rg-chips button{flex:1 1 calc(50% - 8px) !important;padding:9px 6px !important;font-size:13px !important;}
+}
+`}</style>
 {navidadOn ? (
 <div className="gs-hn" id="portadaNavidad">
 <style>{`
@@ -5374,11 +5402,12 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 .gs-hn-kicker{order:1;align-self:center;margin:0;}
 .gs-hn-sub{font-size:13.5px;margin:0;}
 .gs-hf{order:2;flex:0 0 auto;width:100%;max-width:360px;margin:4px auto 0;}
-.gs-hf-feed,.gs-hf-slide{height:470px;}
+.gs-hf-feed,.gs-hf-slide{height:410px;}
 .gs-hn-pay-title{order:3;text-align:center;margin:10px 0 0;}
-.gs-hn-pay{order:3;gap:8px;}
-.gs-hn-pay-card{flex:1 1 100%;flex-direction:row;align-items:center;gap:10px;padding:10px 14px;}
-.gs-hn-pay-card b{font-size:16px;white-space:nowrap;}
+.gs-hn-pay{order:3;gap:6px;flex-wrap:nowrap;}
+.gs-hn-pay-card{flex:1 1 0;min-width:0;align-items:center;text-align:center;gap:2px;padding:9px 4px;border-radius:12px;}
+.gs-hn-pay-card b{font-size:13px;line-height:1.2;}
+.gs-hn-pay-card small{display:none;}
 .gs-hn-btns{order:4;flex-direction:column;align-items:stretch;margin-top:8px;}
 .gs-hn-trust{order:5;justify-content:center;font-size:12px;margin-top:6px;}
 }
@@ -5468,7 +5497,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div style={{ background: "linear-gradient(135deg, #2a0a10, #4a1220 55%, #2a0a10)", border: "1px solid #d4af37", borderRadius: "16px", padding: "22px 16px", textAlign: "center" }}>
 <div style={{ color: "#f5e3a1", fontWeight: 800, fontSize: "24px", fontFamily: "'Playfair Display', serif" }}>🎄 Regalá Esencia esta Navidad</div>
 <div style={{ color: "#e8ddc0", fontSize: "14px", marginTop: "6px" }}>Elegí por presupuesto y encontrá el regalo ideal</div>
-<div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "center", marginTop: "16px" }}>
+<div className="gs-rg-chips" style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "center", marginTop: "16px" }}>
 {REGALO_RANGOS.map(r => (
 <button key={r.key} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(r.key); }} style={{ background: "rgba(212,175,55,0.12)", color: "#f5e3a1", border: "1px solid #d4af37", borderRadius: "14px", padding: "10px 16px", fontSize: "14px", fontWeight: 800, cursor: "pointer", lineHeight: 1.25 }}>
 {r.label}{r.nota && <div style={{ fontSize: "11px", fontWeight: 600, color: "#e8ddc0", marginTop: "2px" }}>🎁 {r.nota}</div>}
@@ -5488,7 +5517,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div className={navidadOn ? "gs-xm" : undefined} style={{ ...S.section, paddingTop: "12px", scrollMarginTop: "130px", position: navidadOn ? "relative" : undefined }} id="productsSection">
 {navidadOn && <><div className="gs-xm-bauble" style={{ right: "6%" }} aria-hidden="true" /><div className="gs-xm-bauble b2" style={{ right: "11%", height: "46px", animationDelay: "-1.4s" }} aria-hidden="true" /></>}
 <div style={{ ...S.sectionTitle, fontSize: "18px", marginBottom: "8px", paddingBottom: "4px" }}>{navidadOn ? "🎄 Productos Disponibles ✨" : "Productos Disponibles"}</div>
-<div style={{ ...S.filterBar, gap: "14px" }}>
+<div className="gs-catbar" style={{ ...S.filterBar, gap: "14px" }}>
 <button style={S.filterBtnCategory(filter === "todos")} onClick={() => setFilter("todos")}>Todos</button>
 <button style={S.filterBtnCategory(filter === "perfumes")} onClick={() => setFilter("perfumes")}>Perfumes</button>
 <button style={S.filterBtnCategory(filter === "decants")} onClick={() => setFilter("decants")}>Decant</button>
@@ -5619,18 +5648,18 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <a key={product.id} className="product-card" href={productUrl(product)} style={{ ...S.card, position: "relative", textDecoration: "none", color: "inherit", ...(cyberAplica(product) ? { border: "1px solid #d4af37", boxShadow: "0 0 0 1px rgba(212,175,55,0.25), 0 6px 18px rgba(212,175,55,0.12)" } : {}) }} onClick={(e) => { e.preventDefault(); setSelectedProduct(product); }}>
 <button className={"fav-btn" + (favorites.includes(product.id) ? " active" : "")} onClick={e => { e.preventDefault(); e.stopPropagation(); toggleFavorite(product.id); }} style={S.favBtn(favorites.includes(product.id))} aria-label="Favorito">{favorites.includes(product.id) ? "♥" : "♡"}</button>
 <img className="card-img" src={optimizeImg(getProductImage(product), "m")} alt={getProductName(product)} style={S.cardImg} loading="lazy" decoding="async" onError={e => { e.target.src = "https://placehold.co/300x300?text=Sin+Imagen"; }} />
-<div style={S.cardBody}>
-<div style={S.cardName}>{getProductName(product)}</div>
+<div className="gs-c-body" style={S.cardBody}>
+<div className="gs-c-name" style={S.cardName}>{getProductName(product)}</div>
 {filter !== "decants" && (
 <>
-<div style={S.cardPrice}>
+<div className="gs-c-price" style={S.cardPrice}>
 {cyberAplica(product) ? precioCyberJSX(product, getProductPrice(product)) : (<>
 <span>{formatPrice(getProductPrice(product))}</span>
 {getDiscountPercent(product) && <span style={S.originalPrice}>{formatPrice(getProductOriginalPrice(product))}</span>}
 {getDiscountPercent(product) && <span style={S.discountBadge}>-{getDiscountPercent(product)}%</span>}
 </>)}
 </div>
-<div style={S.badgeRow}>
+<div className="gs-c-badges" style={S.badgeRow}>
 {getProductDisp(product) === "stock"
 ? <span style={S.badgeStock}><span style={S.badgeStockDot}></span>En Stock</span>
 : getProductDisp(product) === "agotado"
@@ -5638,7 +5667,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 : <span style={S.badgePedido}>Por Pedido · {getProductDias(product)} dias hab.</span>
 }
 {getUrgencyMsg(product) && <span style={S.urgencyBadge}>{getUrgencyMsg(product)}</span>}
-{avgRating && <span style={S.ratingBadge}>★ {avgRating} ({reviewCount})</span>}
+{avgRating && <span className="gs-c-rate" style={S.ratingBadge}>★ {avgRating} ({reviewCount})</span>}
 </div>
 {getProductDisp(product) === "agotado"
 ? <button className="add-cart-btn" style={{ ...S.btnOutline, width: "100%", marginTop: "auto", padding: "10px" }} onClick={e => { e.preventDefault(); e.stopPropagation(); setSelectedProduct(product); }}>🔔 Avisarme</button>
@@ -5646,13 +5675,13 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </>
 )}
 {hasDecant(product) && (
-<div style={{ marginTop: filter === "decants" ? "0" : "12px", borderTop: filter === "decants" ? "none" : "1px solid #2b2b2b", paddingTop: filter === "decants" ? "0" : "10px" }}>
-<div style={{ color: "#d4af37", fontSize: "13px", fontWeight: "bold", marginBottom: "6px" }}>Decant disponible</div>
+<div className="gs-c-decant" style={{ marginTop: filter === "decants" ? "0" : "12px", borderTop: filter === "decants" ? "none" : "1px solid #2b2b2b", paddingTop: filter === "decants" ? "0" : "10px" }}>
+<div className="gs-c-decant-t" style={{ color: "#d4af37", fontSize: "13px", fontWeight: "bold", marginBottom: "6px" }}>Decant disponible</div>
 {getDecantPrice5(product) && (
-<button style={{ ...S.btn, width: "100%", marginTop: "6px", background: "transparent", border: "1px solid #d4af37", color: "#d4af37" }} onClick={e => { e.preventDefault(); e.stopPropagation(); addDecantToCart(product, 5); }}>5ml - {formatPrice(priceCyber(product, getDecantPrice5(product)))}</button>
+<button className="gs-c-dbtn" style={{ ...S.btn, width: "100%", marginTop: "6px", background: "transparent", border: "1px solid #d4af37", color: "#d4af37" }} onClick={e => { e.preventDefault(); e.stopPropagation(); addDecantToCart(product, 5); }}>5ml - {formatPrice(priceCyber(product, getDecantPrice5(product)))}</button>
 )}
 {getDecantPrice10(product) && (
-<button style={{ ...S.btn, width: "100%", marginTop: "6px", background: "transparent", border: "1px solid #d4af37", color: "#d4af37" }} onClick={e => { e.preventDefault(); e.stopPropagation(); addDecantToCart(product, 10); }}>10ml - {formatPrice(priceCyber(product, getDecantPrice10(product)))}</button>
+<button className="gs-c-dbtn" style={{ ...S.btn, width: "100%", marginTop: "6px", background: "transparent", border: "1px solid #d4af37", color: "#d4af37" }} onClick={e => { e.preventDefault(); e.stopPropagation(); addDecantToCart(product, 10); }}>10ml - {formatPrice(priceCyber(product, getDecantPrice10(product)))}</button>
 )}
 </div>
 )}
