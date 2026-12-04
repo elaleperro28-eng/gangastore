@@ -104,6 +104,22 @@ const CYBER = {
   fin: Date.parse("2026-12-07T23:59:59-03:00"),
   inicioISO: "2026-11-25T00:00:00-03:00", finISO: "2026-12-07T23:59:59-03:00",
 };
+// ---- Modo Navidad: solo comunicacion y navegacion por regalos (NO toca precios ni descuentos) ----
+// Arranca solo el 8/12 (cuando termina el Black Friday) y dura hasta el 24/12 inclusive.
+// ultimoPedido = ultimo dia para pedir con envio a todo el pais y llegar antes de Navidad.
+const NAVIDAD = {
+  inicio: Date.parse("2026-12-08T00:00:00-03:00"),
+  ultimoPedido: Date.parse("2026-12-21T23:59:59-03:00"),
+  fin: Date.parse("2026-12-25T00:00:00-03:00"),
+  ultimoPedidoISO: "2026-12-21T23:59:59-03:00",
+};
+const REGALO_RANGOS = [
+  { key: "regalos_100", label: "Hasta $100.000", min: 0, max: 100000 },
+  { key: "regalos_150", label: "$100.000 a $150.000", min: 100000, max: 150000 },
+  { key: "regalos_200", label: "$150.000 a $200.000", min: 150000, max: 200000, nota: "con neceser de regalo" },
+  { key: "regalos_300", label: "$200.000 a $300.000", min: 200000, max: 300000, nota: "con neceser de regalo" },
+  { key: "regalos_mas", label: "Más de $300.000", min: 300000, max: Infinity, nota: "con neceser de regalo" },
+];
 // Descuento Black Friday: se aplica solo en los precios (sin codigo) del 25/11 al 7/12.
 // No incluye Gift Cards ni combos armados (ya tienen precio especial).
 const cyberEligible = (p) => !!p && !esGiftCard(p) && !p.isCombo;
@@ -482,6 +498,8 @@ const [bannerDismissed, setBannerDismissed] = useState(() => {
 });
 const [nowTick, setNowTick] = useState(() => Date.now());
 const cyberOn = nowTick >= CYBER.inicio && nowTick < CYBER.fin;
+const navidadOn = nowTick >= NAVIDAD.inicio && nowTick < NAVIDAD.fin;
+const navidadEnvioOk = nowTick < NAVIDAD.ultimoPedido;
 useEffect(() => {
   const t = setInterval(() => setNowTick(Date.now()), 60000);
   return () => clearInterval(t);
@@ -3545,6 +3563,7 @@ if (esGiftCard(p)) { if (filtroCat === "giftcards") return true; if (!q || !/gif
 if (filtroCat === "stock") return getProductDisp(p) === "stock";
 if (filtroCat === "pedido") return getProductDisp(p) === "pedido";
 if (filtroCat === "perfumes") return isPerfume(p);
+{ const rg = REGALO_RANGOS.find(r => r.key === filtroCat); if (rg) return isPerfume(p) && !(p.etiquetas || []).includes("cosmeticos") && getProductDisp(p) !== "agotado" && getProductPrice(p) >= rg.min && getProductPrice(p) < rg.max; }
 if (filtroCat === "decants") return hasDecant(p); if (filtroCat === "menos100k") return getProductPrice(p) < 100000; if (filtroCat === "arabes") return (p.tipoPerfume || "") === "arabe"; if (filtroCat === "disenador") return (p.tipoPerfume || "") === "disenador"; if (filtroCat === "favoritos") return favorites.includes(p.id); if (filtroCat === "tendenciasverano2027") return (p.temporada || "") === "verano" && getProductDisp(p) !== "agotado"; if (TAG_OPTIONS.map(t => t.key).includes(filter)) return (p.etiquetas || []).includes(filter);
 if (filterMarca && (p.marca || "") !== filterMarca) return false;
 if (filterDuracion && getDuracionCategoria(p) !== filterDuracion) return false;
@@ -5157,15 +5176,21 @@ const bannerView = cyberFase === "on"
   ? { bannerEnabled: true, bannerTexto: "🖤 BLACK FRIDAY · " + CYBER.pct + "% OFF ya aplicado en todos los precios · " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes · termina en", bannerFechaObjetivo: CYBER.finISO, bannerLink: "/?filtro=todos", bannerCtaLabel: "Ver ofertas" }
   : cyberFase === "pre"
   ? { bannerEnabled: true, bannerTexto: "🖤 BLACK FRIDAY en Esencia · del 25/11 al 7/12 · " + CYBER.pct + "% OFF en toda la tienda y " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes · empieza en", bannerFechaObjetivo: CYBER.inicioISO, bannerLink: "/?filtro=todos", bannerCtaLabel: "Ver perfumes" }
+  : navidadOn
+  ? (navidadEnvioOk
+    ? { bannerEnabled: true, estilo: "navidad", bannerTexto: "🎄 NAVIDAD EN ESENCIA · Último día para pedir con envío a todo el país: lunes 21/12 · te quedan", bannerFechaObjetivo: NAVIDAD.ultimoPedidoISO, bannerLink: "#regalosNavidad", bannerCtaLabel: "Ver regalos" }
+    : { bannerEnabled: true, estilo: "navidad", bannerTexto: "🎄 NAVIDAD EN ESENCIA · Envío gratis en Bahía Blanca · Regalá una Gift Card de último momento", bannerFechaObjetivo: null, bannerLink: "/?filtro=giftcards", bannerCtaLabel: "Ver Gift Cards" })
   : bannerConfig;
+const bnNav = !!(bannerView && bannerView.estilo === "navidad");
+const bnFg = bnNav ? "#fff3d6" : "#0b0b0b";
 
 return (
 <div style={S.body}>
 {!bannerLoaded && !bannerConfig && !bannerDismissed && (
-<div aria-hidden="true" style={{ background: "#d4af37", height: (typeof window !== "undefined" && window.innerWidth <= 700) ? "70px" : "43px" }} />
+<div aria-hidden="true" style={{ background: navidadOn ? "#6d1322" : "#d4af37", height: (typeof window !== "undefined" && window.innerWidth <= 700) ? "70px" : "43px" }} />
 )}
 {bannerView && bannerView.bannerEnabled && bannerView.bannerTexto && !bannerDismissed && (
-<div style={{ position: "relative", background: "#d4af37", color: "#0b0b0b", padding: "10px 40px", display: "flex", alignItems: "center", justifyContent: "center", gap: "12px", flexWrap: "wrap", fontSize: "13.5px", fontWeight: 700, textAlign: "center" }}>
+<div className="gs-top-banner" style={{ position: "relative", background: bnNav ? "linear-gradient(90deg, #5a0f1b, #8a1a2b, #5a0f1b)" : "#d4af37", color: bnFg, padding: "10px 40px", display: "flex", alignItems: "center", justifyContent: "center", gap: "12px", flexWrap: "wrap", fontSize: "13.5px", fontWeight: 700, textAlign: "center" }}>
 <span>{bannerView.bannerTexto}</span>
 {bannerView.bannerFechaObjetivo && (() => {
 const target = new Date(bannerView.bannerFechaObjetivo).getTime();
@@ -5177,14 +5202,14 @@ const mins = Math.floor((diff % 3600000) / 60000);
 return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10px", borderRadius: "6px", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{days > 0 ? days + "d " : ""}{hours}h {mins}m</span>;
 })()}
 {bannerView.bannerLink && (
-<a href={bannerView.bannerLink} target={/^(https?:)?\/\//i.test(bannerView.bannerLink) && !/esenciaperfumeria\.com\.ar/i.test(bannerView.bannerLink) ? "_blank" : undefined} rel="noreferrer" onClick={(e) => { try { const u = new URL(bannerView.bannerLink, window.location.origin); if (u.origin === window.location.origin || /(^|\.)esenciaperfumeria\.com\.ar$/i.test(u.hostname)) { const f = u.searchParams.get("filtro"); const cq = u.searchParams.get("cupon"); if (cq && /^[A-Za-z0-9_-]{3,20}$/.test(cq)) { setPromoCode(cq.toUpperCase()); showToast("Codigo " + cq.toUpperCase() + " cargado: se aplica en tu carrito"); } if (f && irAFiltroTienda(f)) e.preventDefault(); } } catch {} }} style={{ color: "#0b0b0b", textDecoration: "underline", fontWeight: 800 }}>{bannerView.bannerCtaLabel || "Ver mas"}</a>
+<a href={bannerView.bannerLink} target={/^(https?:)?\/\//i.test(bannerView.bannerLink) && !/esenciaperfumeria\.com\.ar/i.test(bannerView.bannerLink) ? "_blank" : undefined} rel="noreferrer" onClick={(e) => { try { const u = new URL(bannerView.bannerLink, window.location.origin); if (u.origin === window.location.origin || /(^|\.)esenciaperfumeria\.com\.ar$/i.test(u.hostname)) { const f = u.searchParams.get("filtro"); const cq = u.searchParams.get("cupon"); if (cq && /^[A-Za-z0-9_-]{3,20}$/.test(cq)) { setPromoCode(cq.toUpperCase()); showToast("Codigo " + cq.toUpperCase() + " cargado: se aplica en tu carrito"); } if (f && irAFiltroTienda(f)) e.preventDefault(); } } catch {} }} style={{ color: bnNav ? "#f5e3a1" : "#0b0b0b", textDecoration: "underline", fontWeight: 800 }}>{bannerView.bannerCtaLabel || "Ver mas"}</a>
 )}
-<button onClick={() => { setBannerDismissed(true); try { sessionStorage.setItem("esenciaBannerDismissed", "1"); } catch {} }} style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", color: "#0b0b0b", fontSize: "17px", cursor: "pointer", padding: "4px", lineHeight: 1 }} aria-label="Cerrar banner">✕</button>
+<button className="gs-banner-x" onClick={() => { setBannerDismissed(true); try { sessionStorage.setItem("esenciaBannerDismissed", "1"); } catch {} }} style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", color: bnFg, fontSize: "17px", cursor: "pointer", padding: "4px", lineHeight: 1 }} aria-label="Cerrar banner">✕</button>
 </div>
 )}
-<style>{`@media (max-width: 700px) { .gs-nav-cart-total { display: none !important; } .gs-nav { position: sticky !important; top: 0 !important; z-index: 80 !important; flex-wrap: wrap !important; row-gap: 8px !important; padding: 10px 12px !important; } .gs-nav-promo { display: none !important; position: static !important; left: auto !important; top: auto !important; transform: none !important; order: 3 !important; width: 100% !important; max-width: 100% !important; text-align: center !important; font-size: 11px !important; } .gs-nav-cart-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-nav-account-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-nav-instagram-btn { position: static !important; top: auto !important; right: auto !important; width: 36px !important; height: 36px !important; } .gs-nav-blog-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-mobile-cart-bar { display: flex !important; } .gs-search-bar-mobile { display: block !important; } .gs-search-bar-desktop { display: none !important; } } .gs-quick-chips::-webkit-scrollbar { display: none; } @supports (overflow: clip) { html, body { overflow-x: clip !important; overflow-y: visible !important; } } .gs-reviews-scroll { overflow: hidden; } .gs-reviews-track { display: flex; gap: 14px; width: max-content; animation: gsReviewsScroll 42s linear infinite; } .gs-reviews-scroll:hover .gs-reviews-track { animation-play-state: paused; } @keyframes gsReviewsScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } } .gs-review-card { flex-shrink: 0; width: 200px; background: #ffffff; border-radius: 10px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); border: 1px solid #e8ddc0; } .gs-review-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .gs-review-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #d4af37; flex-shrink: 0; } .gs-review-avatar-fallback { width: 36px; height: 36px; border-radius: 50%; background: #d4af37; color: #000; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; } .gs-review-name { font-weight: 700; color: #1a1a1a; font-size: 13px; line-height: 1.25; } .gs-review-city { font-size: 11px; color: #7a7a7a; } .gs-review-stars { color: #d4af37; font-size: 12px; margin-bottom: 6px; } .gs-review-text { color: #3a3a3a; font-size: 12.5px; font-style: italic; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }`}</style>
+<style>{`@media (min-width: 701px) { .gs-top-banner { padding-left: 20px !important; padding-right: 520px !important; } .gs-banner-x { right: 482px !important; } } @media (max-width: 700px) { .gs-nav-cart-total { display: none !important; } .gs-nav { position: sticky !important; top: 0 !important; z-index: 80 !important; flex-wrap: wrap !important; row-gap: 8px !important; padding: 10px 12px !important; } .gs-nav-promo { display: none !important; position: static !important; left: auto !important; top: auto !important; transform: none !important; order: 3 !important; width: 100% !important; max-width: 100% !important; text-align: center !important; font-size: 11px !important; } .gs-nav-cart-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-nav-account-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-nav-instagram-btn { position: static !important; top: auto !important; right: auto !important; width: 36px !important; height: 36px !important; } .gs-nav-blog-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-mobile-cart-bar { display: flex !important; } .gs-search-bar-mobile { display: block !important; } .gs-search-bar-desktop { display: none !important; } } .gs-quick-chips::-webkit-scrollbar { display: none; } @supports (overflow: clip) { html, body { overflow-x: clip !important; overflow-y: visible !important; } } .gs-reviews-scroll { overflow: hidden; } .gs-reviews-track { display: flex; gap: 14px; width: max-content; animation: gsReviewsScroll 42s linear infinite; } .gs-reviews-scroll:hover .gs-reviews-track { animation-play-state: paused; } @keyframes gsReviewsScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } } .gs-review-card { flex-shrink: 0; width: 200px; background: #ffffff; border-radius: 10px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); border: 1px solid #e8ddc0; } .gs-review-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .gs-review-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #d4af37; flex-shrink: 0; } .gs-review-avatar-fallback { width: 36px; height: 36px; border-radius: 50%; background: #d4af37; color: #000; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; } .gs-review-name { font-weight: 700; color: #1a1a1a; font-size: 13px; line-height: 1.25; } .gs-review-city { font-size: 11px; color: #7a7a7a; } .gs-review-stars { color: #d4af37; font-size: 12px; margin-bottom: 6px; } .gs-review-text { color: #3a3a3a; font-size: 12.5px; font-style: italic; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }`}</style>
 <div style={S.nav} className="gs-nav">
-<div style={S.navPromo} className="gs-nav-promo"><span style={{ color: "#d4af37" }}>PERFUMES ORIGINALES</span> / <span style={{ color: "#ffffff" }}>{cyberOn ? "🖤 BLACK FRIDAY: 10% OFF EN TODA LA TIENDA · 15% LLEVANDO 3 PERFUMES" : "APROVECHA CODIGO PROMOCIONAL"}</span></div>
+<div style={S.navPromo} className="gs-nav-promo"><span style={{ color: "#d4af37" }}>PERFUMES ORIGINALES</span> / <span style={{ color: "#ffffff" }}>{cyberOn ? "🖤 BLACK FRIDAY: 10% OFF EN TODA LA TIENDA · 15% LLEVANDO 3 PERFUMES" : (navidadOn ? "🎄 NAVIDAD EN ESENCIA · ENVÍO GRATIS EN BAHÍA BLANCA" : "APROVECHA CODIGO PROMOCIONAL")}</span></div>
 <a href="https://www.instagram.com/esenciaperfumeria.bb/" target="_blank" rel="noopener noreferrer" style={S.navInstagramBtn} className="gs-nav-instagram-btn" aria-label="Instagram"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d4af37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.5" y2="6.5"></line></svg></a> <a href="/blog" style={S.navBlogBtn} className="gs-nav-blog-btn">Blog</a>
 <button onClick={() => { setAccountError(""); setShowAccountModal(true); }} style={S.navAccountBtn} className="gs-nav-account-btn">{user ? "Mi Cuenta" : "Ingresar"}</button>
 <button onClick={() => setShowCart(true)} style={S.navCartBtn} className="gs-nav-cart-btn">🛒 Carrito ({cart.reduce((a, i) => a + i.qty, 0)}){cart.length > 0 && <span className="gs-nav-cart-total"> · {formatPrice(finalTotal)}</span>}</button>
@@ -5193,6 +5218,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div className="gs-search-bar-desktop" style={{ position: "sticky", top: 0, zIndex: 80, background: "#0f0f0f", padding: "12px 250px 12px 20px", borderBottom: "1px solid #2b2b2b" }}><div style={{ maxWidth: "720px", margin: "0 auto" }}>{searchBox()}</div></div>
 <div className="gs-quick-chips" style={{ display: "flex", gap: "8px", overflowX: "auto", padding: "10px 14px", background: "#0f0f0f", borderBottom: "1px solid #2b2b2b", WebkitOverflowScrolling: "touch" }}>
 {cyberOn && <button type="button" onClick={() => document.getElementById("ofertasCyber")?.scrollIntoView({ behavior: "smooth" })} style={{ flexShrink: 0, background: "#d4af37", color: "#0b0b0b", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🖤 Ofertas Black Friday</button>}
+{navidadOn && <button type="button" onClick={() => document.getElementById("regalosNavidad")?.scrollIntoView({ behavior: "smooth" })} style={{ flexShrink: 0, background: "#8a1a2b", color: "#fff3d6", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🎄 Regalos de Navidad</button>}
 {[["perfumes", "Perfumes"], ["arabes", "Árabes"], ["disenador", "Diseñador"], ["decants", "Decants"], ["cosmeticos", "Cosméticos"], ["giftcards", "🎁 Gift Cards"], ["menos100k", "Menos de $100.000"], ["mas_vendidos", "Más vendidos"], ["todos", "Ver todo"]].map(([k, l]) => (
 <button key={k} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(k); }} style={{ flexShrink: 0, background: "transparent", color: "#e8ddc0", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
 ))}
@@ -5236,6 +5262,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <p style={S.heroSub}>Más de 300 fragancias · Diseñador · Árabes · Nicho</p>
 <div style={S.heroTrustRow} className="gs-hero-trust-row">
 {cyberFase && <span style={{ ...S.heroTrustBadge, background: "rgba(212,175,55,0.22)", border: "1px solid #d4af37", color: "#f5e3a1", fontWeight: 800 }}>{cyberFase === "on" ? "🖤 Black Friday: " + CYBER.pct + "% OFF en todo · " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes" : "🖤 Black Friday del 25/11 al 7/12"}</span>}
+{navidadOn && <span style={{ ...S.heroTrustBadge, background: "rgba(138,26,43,0.45)", border: "1px solid #d4af37", color: "#fff3d6", fontWeight: 800 }}>{navidadEnvioOk ? "🎄 Navidad: último pedido con envío al país el lunes 21/12" : "🎄 Navidad: regalá una Gift Card"}</span>}
 <span style={S.heroTrustBadge}>✔ 100% Originales</span>
 <span style={S.heroTrustBadge}>🚚 Envío gratis en Bahía Blanca</span>
 <span style={S.heroTrustBadge}>📦 Envíos a todo el país</span>
@@ -5281,6 +5308,27 @@ return (
 </div>
 );
 })()}
+{navidadOn && !productsLoading && (
+<div style={{ ...S.section, paddingTop: "18px", paddingBottom: "6px", scrollMarginTop: "130px" }} id="regalosNavidad">
+<div style={{ background: "linear-gradient(135deg, #2a0a10, #4a1220 55%, #2a0a10)", border: "1px solid #d4af37", borderRadius: "16px", padding: "22px 16px", textAlign: "center" }}>
+<div style={{ color: "#f5e3a1", fontWeight: 800, fontSize: "24px", fontFamily: "'Playfair Display', serif" }}>🎄 Regalá Esencia esta Navidad</div>
+<div style={{ color: "#e8ddc0", fontSize: "14px", marginTop: "6px" }}>Elegí por presupuesto y encontrá el regalo ideal</div>
+<div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "center", marginTop: "16px" }}>
+{REGALO_RANGOS.map(r => (
+<button key={r.key} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(r.key); }} style={{ background: "rgba(212,175,55,0.12)", color: "#f5e3a1", border: "1px solid #d4af37", borderRadius: "14px", padding: "10px 16px", fontSize: "14px", fontWeight: 800, cursor: "pointer", lineHeight: 1.25 }}>
+{r.label}{r.nota && <div style={{ fontSize: "11px", fontWeight: 600, color: "#e8ddc0", marginTop: "2px" }}>🎁 {r.nota}</div>}
+</button>
+))}
+</div>
+<div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "center", marginTop: "12px" }}>
+{[["decants", "Decants para regalar"], ["giftcards", "🎁 Gift Cards"], ["mas_vendidos", "Más vendidos"]].map(([k, l]) => (
+<button key={k} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(k); }} style={{ background: "transparent", color: "#e8ddc0", border: "1px solid rgba(212,175,55,0.6)", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>{l}</button>
+))}
+</div>
+<div style={{ color: "#e8ddc0", fontSize: "12.5px", marginTop: "14px", lineHeight: 1.5 }}>🚚 Envío gratis en Bahía Blanca · 🎁 Neceser de regalo desde $150.000{navidadEnvioOk ? " · 📦 Último pedido con envío a todo el país: lunes 21/12" : ""}</div>
+</div>
+</div>
+)}
 <div style={{ ...S.section, paddingTop: "12px", scrollMarginTop: "130px" }} id="productsSection">
 <div style={{ ...S.sectionTitle, fontSize: "18px", marginBottom: "8px", paddingBottom: "4px" }}>Productos Disponibles</div>
 <div style={{ ...S.filterBar, gap: "14px" }}>
@@ -5295,6 +5343,9 @@ return (
 <button style={S.filterBtn(filter === "pedido")} onClick={() => setFilter("pedido")}>Por Pedido</button>
 <button style={S.filterBtn(filter === "favoritos")} onClick={() => setFilter("favoritos")}>♥ Favoritos{favorites.length > 0 ? ` (${favorites.length})` : ""}</button>
 </div>
+{String(filter).startsWith("regalos_") && (() => { const r = REGALO_RANGOS.find(x => x.key === filter); return r ? (
+<div style={{ textAlign: "center", margin: "0 auto 12px" }}><span style={{ display: "inline-flex", alignItems: "center", gap: "10px", background: "rgba(138,26,43,0.35)", border: "1px solid #d4af37", borderRadius: "20px", padding: "7px 14px", color: "#fff3d6", fontSize: "13.5px", fontWeight: 700 }}>🎄 Regalos: {r.label}<button type="button" onClick={() => setFilter("todos")} style={{ background: "transparent", border: "none", color: "#f5e3a1", fontWeight: 800, cursor: "pointer", textDecoration: "underline", fontSize: "13px" }}>Ver todo</button></span></div>
+) : null; })()}
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "center", maxWidth: "620px", margin: "0 auto 8px" }}>
 
 <select style={{ ...S.select, flex: "0 1 190px", maxWidth: "190px", padding: "8px 12px" }} value={sortBy} onChange={e => setSortBy(e.target.value)} disabled={!!searchQuery.trim()} title={searchQuery.trim() ? "Al buscar, se ordena por relevancia" : "Ordenar por"}>
@@ -5971,6 +6022,9 @@ return (
 </div>
 );
 })()}
+{navidadOn && navidadEnvioOk && (
+<div style={{ background: "rgba(138,26,43,0.25)", border: "1px solid #8a1a2b", borderRadius: "8px", padding: "10px 14px", marginBottom: "12px", fontSize: "13px", color: "#fff3d6", fontWeight: "700" }}>🎄 Último pedido con envío a todo el país para Navidad: lunes 21/12. Pedí antes para llegar a tiempo.</div>
+)}
 {cyberOn && cyberPerf > 0 && cyberPerf < CYBER.min3 && (
 <div style={{ background: "rgba(212,175,55,0.18)", border: "1px solid #d4af37", borderRadius: "8px", padding: "10px 14px", marginBottom: "12px", fontSize: "13px", color: "#fff3d6", fontWeight: "700" }}>
 🖤 Sumá {CYBER.min3 - cyberPerf} perfume{CYBER.min3 - cyberPerf > 1 ? "s" : ""} más y tu descuento sube de {CYBER.pct}% a {CYBER.pct3}% en toda tu compra
