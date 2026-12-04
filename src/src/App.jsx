@@ -6874,6 +6874,17 @@ return (
 <span style={S.footerLink}>Envio gratis dentro de Bahia Blanca</span>
 <span style={S.footerLink}>Envío gratis a todo el país desde $350.000</span>
 </div>
+<div>
+<div style={S.footerHeading}>Perfumes</div>
+<a href="/perfumes-arabes-bahia-blanca" style={S.footerLink}>Perfumes árabes en Bahía Blanca</a>
+<a href="/perfumes-de-disenador-bahia-blanca" style={S.footerLink}>Perfumes de diseñador</a>
+<a href="/perfumes-para-hombre-bahia-blanca" style={S.footerLink}>Perfumes para hombre</a>
+<a href="/perfumes-para-mujer-bahia-blanca" style={S.footerLink}>Perfumes para mujer</a>
+<a href="/decants-de-perfumes-bahia-blanca" style={S.footerLink}>Decants de perfumes</a>
+<a href="/perfumes-para-regalar-bahia-blanca" style={S.footerLink}>Perfumes para regalar</a>
+<a href="/perfumes-originales-envio-todo-el-pais" style={S.footerLink}>Envíos a todo el país</a>
+<a href="/perfumes-lattafa-bahia-blanca" style={S.footerLink}>Lattafa</a>
+</div>
 </div>
 <div style={S.footerBottom}>
 <span>© {new Date().getFullYear()} Esencia Perfumeria. Todos los derechos reservados.</span>
