@@ -5219,7 +5219,6 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </div>
 <div className="gs-search-bar-desktop" style={{ position: "sticky", top: 0, zIndex: 80, background: "#0f0f0f", padding: "12px 250px 12px 20px", borderBottom: "1px solid #2b2b2b" }}><div style={{ maxWidth: "720px", margin: "0 auto" }}>{searchBox()}</div></div>
 <div className="gs-quick-chips" style={{ display: "flex", gap: "8px", overflowX: "auto", padding: "10px 14px", background: "#0f0f0f", borderBottom: "1px solid #2b2b2b", WebkitOverflowScrolling: "touch" }}>
-{cyberOn && <button type="button" onClick={() => document.getElementById("ofertasCyber")?.scrollIntoView({ behavior: "smooth" })} style={{ flexShrink: 0, background: "#d4af37", color: "#0b0b0b", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🖤 Ofertas Black Friday</button>}
 {navidadOn && <button type="button" onClick={() => document.getElementById("regalosNavidad")?.scrollIntoView({ behavior: "smooth" })} style={{ flexShrink: 0, background: "#8a1a2b", color: "#fff3d6", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🎄 Regalos de Navidad</button>}
 {[["perfumes", "Perfumes"], ["arabes", "Árabes"], ["disenador", "Diseñador"], ["decants", "Decants"], ["cosmeticos", "Cosméticos"], ["giftcards", "🎁 Gift Cards"], ["menos100k", "Menos de $100.000"], ["mas_vendidos", "Más vendidos"], ["todos", "Ver todo"]].map(([k, l]) => (
 <button key={k} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(k); }} style={{ flexShrink: 0, background: "transparent", color: "#e8ddc0", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
@@ -5280,36 +5279,6 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </div>
 <div className="gs-hero-scroll" style={S.heroScrollCue}>↓</div>
 </div>
-{nowTick < CYBER.fin && (() => {
-const enCurso = nowTick >= CYBER.inicio;
-const ids = (bannerConfig && bannerConfig.cyberIds) || [];
-let picks = ids.map(id => dedupedProducts.find(pp => pp.id === id)).filter(pp => pp && getProductDisp(pp) !== "agotado");
-if (picks.length === 0) picks = dedupedProducts.filter(pp => !esGiftCard(pp) && getProductDisp(pp) !== "agotado" && getDiscountPercent(pp)).sort((a, b) => (getDiscountPercent(b) || 0) - (getDiscountPercent(a) || 0)).slice(0, 6);
-if (productsLoading || picks.length === 0) return null;
-const diffIni = Math.max(CYBER.inicio - nowTick, 0);
-const dI = Math.floor(diffIni / 86400000), hI = Math.floor((diffIni % 86400000) / 3600000);
-return (
-<div style={{ ...S.section, paddingTop: "18px", paddingBottom: "6px" }} id="ofertasCyber">
-<div style={{ background: "linear-gradient(135deg, #1a1405, #2a2210)", border: "1px solid #d4af37", borderRadius: "16px", padding: "20px 16px" }}>
-<div style={{ textAlign: "center", marginBottom: "16px" }}>
-<div style={{ color: "#d4af37", fontWeight: 800, fontSize: "22px", fontFamily: "'Playfair Display', serif" }}>🖤 Ofertas Black Friday</div>
-<div style={{ color: "#e8ddc0", fontSize: "14px", marginTop: "6px" }}>{enCurso ? CYBER.pct + "% OFF ya aplicado en los precios (" + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes) · hasta el lunes 7/12 a las 23:59" : "Empieza en " + (dI > 0 ? dI + (dI === 1 ? " día " : " días ") : "") + hI + " h · " + CYBER.pct + "% OFF automático en todos los precios (" + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes) del 25/11 al 7/12"}</div>
-</div>
-<div style={S.grid} className="product-grid">
-{picks.map(pp => (
-<a key={pp.id} className="product-card" href={productUrl(pp)} style={{ ...S.card, textDecoration: "none", color: "inherit" }} onClick={(e) => { e.preventDefault(); setSelectedProduct(pp); }}>
-<img className="card-img" src={optimizeImg(getProductImage(pp), "m")} alt={getProductName(pp)} style={S.cardImg} loading="lazy" decoding="async" onError={e => { e.target.src = "https://placehold.co/300x300?text=Sin+Imagen"; }} />
-<div style={S.cardBody}>
-<div style={S.cardName}>{getProductName(pp)}</div>
-<div style={S.cardPrice}>{enCurso && cyberEligible(pp) ? precioCyberJSX(pp, getProductPrice(pp)) : <span>{formatPrice(getProductPrice(pp))}</span>}</div>
-</div>
-</a>
-))}
-</div>
-</div>
-</div>
-);
-})()}
 {navidadOn && !productsLoading && (
 <div style={{ ...S.section, paddingTop: "18px", paddingBottom: "6px", scrollMarginTop: "130px" }} id="regalosNavidad">
 <div style={{ background: "linear-gradient(135deg, #2a0a10, #4a1220 55%, #2a0a10)", border: "1px solid #d4af37", borderRadius: "16px", padding: "22px 16px", textAlign: "center" }}>
