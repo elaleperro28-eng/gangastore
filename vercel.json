@@ -18,43 +18,43 @@
     },
     {
       "source": "/perfumes-arabes-bahia-blanca",
-      "destination": "/api/landing?slug=perfumes-arabes-bahia-blanca"
+      "destination": "/api/og?landing=perfumes-arabes-bahia-blanca"
     },
     {
       "source": "/perfumes-originales-envio-todo-el-pais",
-      "destination": "/api/landing?slug=perfumes-originales-envio-todo-el-pais"
+      "destination": "/api/og?landing=perfumes-originales-envio-todo-el-pais"
     },
     {
       "source": "/perfumes-de-disenador-bahia-blanca",
-      "destination": "/api/landing?slug=perfumes-de-disenador-bahia-blanca"
+      "destination": "/api/og?landing=perfumes-de-disenador-bahia-blanca"
     },
     {
       "source": "/decants-de-perfumes-bahia-blanca",
-      "destination": "/api/landing?slug=decants-de-perfumes-bahia-blanca"
+      "destination": "/api/og?landing=decants-de-perfumes-bahia-blanca"
     },
     {
       "source": "/perfumes-para-hombre-bahia-blanca",
-      "destination": "/api/landing?slug=perfumes-para-hombre-bahia-blanca"
+      "destination": "/api/og?landing=perfumes-para-hombre-bahia-blanca"
     },
     {
       "source": "/perfumes-para-mujer-bahia-blanca",
-      "destination": "/api/landing?slug=perfumes-para-mujer-bahia-blanca"
+      "destination": "/api/og?landing=perfumes-para-mujer-bahia-blanca"
     },
     {
       "source": "/perfumes-lattafa-bahia-blanca",
-      "destination": "/api/landing?slug=perfumes-lattafa-bahia-blanca"
+      "destination": "/api/og?landing=perfumes-lattafa-bahia-blanca"
     },
     {
       "source": "/perfumes-armaf-bahia-blanca",
-      "destination": "/api/landing?slug=perfumes-armaf-bahia-blanca"
+      "destination": "/api/og?landing=perfumes-armaf-bahia-blanca"
     },
     {
       "source": "/perfumes-victorias-secret-bahia-blanca",
-      "destination": "/api/landing?slug=perfumes-victorias-secret-bahia-blanca"
+      "destination": "/api/og?landing=perfumes-victorias-secret-bahia-blanca"
     },
     {
       "source": "/perfumes-para-regalar-bahia-blanca",
-      "destination": "/api/landing?slug=perfumes-para-regalar-bahia-blanca"
+      "destination": "/api/og?landing=perfumes-para-regalar-bahia-blanca"
     },
     {
       "source": "/(.*)",
