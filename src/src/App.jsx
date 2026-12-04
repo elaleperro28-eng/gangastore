@@ -337,9 +337,9 @@ function HeroFeed({ items }) {
 
 // Guirnalda de luces navidenas (solo decoracion, CSS puro).
 const GS_XM_COLORS = ["#ff4b4b", "#ffd24a", "#4bd36a", "#4aa8ff", "#ff7ad9"];
-function XmasLights() {
+function XmasLights({ extra }) {
   return (
-    <div className="gs-xm-lights" aria-hidden="true">
+    <div className={"gs-xm-lights" + (extra ? " " + extra : "")} aria-hidden="true">
       {Array.from({ length: 36 }).map((_, i) => <i key={i} style={{ "--c": GS_XM_COLORS[i % 5], animationDelay: ((i * 7) % 11) * 0.23 + "s" }} />)}
     </div>
   );
@@ -5251,6 +5251,12 @@ const bannerView = (navidadOn && cyberFase === "on")
 const bnNav = !!(bannerView && bannerView.estilo === "navidad");
 const bnFg = bnNav ? "#fff3d6" : "#0b0b0b";
 // Portada de Navidad: 5 perfumes (primero los mas vendidos) para la tira de productos del inicio.
+// En celular la seccion de regalos y el visor estan ocultos: "Ver regalos" lleva directo a los productos.
+const irARegalos = () => {
+  const el = document.getElementById("regalosNavidad");
+  const destino = el && el.offsetParent !== null ? el : document.getElementById("productsSection");
+  if (destino) destino.scrollIntoView({ behavior: "smooth" });
+};
 const heroItems = navidadOn ? (() => {
   const base = dedupedProducts.filter(pp => !esGiftCard(pp) && !(pp.etiquetas || []).includes("cosmeticos") && getProductDisp(pp) === "stock" && getProductImage(pp));
   const top = base.filter(pp => (pp.etiquetas || []).includes("mas_vendidos"));
@@ -5281,7 +5287,7 @@ const mins = Math.floor((diff % 3600000) / 60000);
 return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10px", borderRadius: "6px", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{days > 0 ? days + "d " : ""}{hours}h {mins}m</span>;
 })()}
 {bannerView.bannerLink && (
-<a href={bannerView.bannerLink} target={/^(https?:)?\/\//i.test(bannerView.bannerLink) && !/esenciaperfumeria\.com\.ar/i.test(bannerView.bannerLink) ? "_blank" : undefined} rel="noreferrer" onClick={(e) => { try { const u = new URL(bannerView.bannerLink, window.location.origin); if (u.origin === window.location.origin || /(^|\.)esenciaperfumeria\.com\.ar$/i.test(u.hostname)) { const f = u.searchParams.get("filtro"); const cq = u.searchParams.get("cupon"); if (cq && /^[A-Za-z0-9_-]{3,20}$/.test(cq)) { setPromoCode(cq.toUpperCase()); showToast("Codigo " + cq.toUpperCase() + " cargado: se aplica en tu carrito"); } if (f && irAFiltroTienda(f)) e.preventDefault(); } } catch {} }} style={{ color: bnNav ? "#f5e3a1" : "#0b0b0b", textDecoration: "underline", fontWeight: 800 }}>{bannerView.bannerCtaLabel || "Ver mas"}</a>
+<a href={bannerView.bannerLink} target={/^(https?:)?\/\//i.test(bannerView.bannerLink) && !/esenciaperfumeria\.com\.ar/i.test(bannerView.bannerLink) ? "_blank" : undefined} rel="noreferrer" onClick={(e) => { if (bannerView.bannerLink === "#regalosNavidad") { e.preventDefault(); irARegalos(); return; } try { const u = new URL(bannerView.bannerLink, window.location.origin); if (u.origin === window.location.origin || /(^|\.)esenciaperfumeria\.com\.ar$/i.test(u.hostname)) { const f = u.searchParams.get("filtro"); const cq = u.searchParams.get("cupon"); if (cq && /^[A-Za-z0-9_-]{3,20}$/.test(cq)) { setPromoCode(cq.toUpperCase()); showToast("Codigo " + cq.toUpperCase() + " cargado: se aplica en tu carrito"); } if (f && irAFiltroTienda(f)) e.preventDefault(); } } catch {} }} style={{ color: bnNav ? "#f5e3a1" : "#0b0b0b", textDecoration: "underline", fontWeight: 800 }}>{bannerView.bannerCtaLabel || "Ver mas"}</a>
 )}
 <button className="gs-banner-x" onClick={() => { setBannerDismissed(true); try { sessionStorage.setItem("esenciaBannerDismissed", "1"); } catch {} }} style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", color: bnFg, fontSize: "17px", cursor: "pointer", padding: "4px", lineHeight: 1 }} aria-label="Cerrar banner">✕</button>
 </div>
@@ -5296,7 +5302,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </div>
 <div className="gs-search-bar-desktop" style={{ position: "sticky", top: 0, zIndex: 80, background: "#0f0f0f", padding: "12px 250px 12px 20px", borderBottom: "1px solid #2b2b2b" }}><div style={{ maxWidth: "720px", margin: "0 auto" }}>{searchBox()}</div></div>
 <div className="gs-quick-chips" style={{ display: "flex", gap: "8px", overflowX: "auto", padding: "10px 14px", background: "#0f0f0f", borderBottom: "1px solid #2b2b2b", WebkitOverflowScrolling: "touch" }}>
-{navidadOn && <button type="button" onClick={() => document.getElementById("regalosNavidad")?.scrollIntoView({ behavior: "smooth" })} style={{ flexShrink: 0, background: "#8a1a2b", color: "#fff3d6", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🎄 Regalos de Navidad</button>}
+{navidadOn && <button type="button" onClick={irARegalos} style={{ flexShrink: 0, background: "#8a1a2b", color: "#fff3d6", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🎄 Regalos de Navidad</button>}
 {[["perfumes", "Perfumes"], ["arabes", "Árabes"], ["disenador", "Diseñador"], ["decants", "Decants"], ["cosmeticos", "Cosméticos"], ["giftcards", "🎁 Gift Cards"], ["menos100k", "Menos de $100.000"], ["mas_vendidos", "Más vendidos"], ["todos", "Ver todo"]].map(([k, l]) => (
 <button key={k} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(k); }} style={{ flexShrink: 0, background: "transparent", color: "#e8ddc0", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
 ))}
@@ -5408,6 +5414,9 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 .gs-hn-pay-card{flex:1 1 0;min-width:0;align-items:center;text-align:center;gap:2px;padding:9px 4px;border-radius:12px;}
 .gs-hn-pay-card b{font-size:13px;line-height:1.2;}
 .gs-hn-pay-card small{display:none;}
+.gs-hf{display:none !important;}
+#regalosNavidad{display:none !important;}
+.gs-xm-lights-a{display:none !important;}
 .gs-hn-btns{order:4;flex-direction:column;align-items:stretch;margin-top:8px;}
 .gs-hn-trust{order:5;justify-content:center;font-size:12px;margin-top:6px;}
 }
@@ -5426,7 +5435,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div className="gs-hn-pay-card"><b>🟦 Mercado Pago</b><small>Tarjeta, dinero en cuenta y cuotas</small></div>
 </div>
 <div className="gs-hn-btns">
-<button className="gs-hero-btn-primary" style={S.heroBtnPrimary} onClick={() => document.getElementById("regalosNavidad")?.scrollIntoView({ behavior: "smooth" })}>Comprá tu regalo</button>
+<button className="gs-hero-btn-primary" style={S.heroBtnPrimary} onClick={irARegalos}>Comprá tu regalo</button>
 <button className="gs-hero-btn-secondary" style={S.heroBtnSecondary} onClick={() => { setQuizStep(0); setQuizAnswers({ genero: "", ocasion: "", aroma: "", tipo: "" }); setShowQuiz(true); }}>🧭 Elegí según tu personalidad</button>
 </div>
 <div className="gs-hn-trust"><span>✔ 100% Originales</span><span>🚚 Envío gratis en Bahía Blanca</span><span>📦 Envíos a todo el país</span>{avgRating && <span>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"}</span>}</div>
@@ -5491,7 +5500,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div className="gs-hero-scroll" style={S.heroScrollCue}>↓</div>
 </div>
 )}
-{navidadOn && <XmasLights />}
+{navidadOn && <XmasLights extra="gs-xm-lights-a" />}
 {navidadOn && !productsLoading && (
 <div style={{ ...S.section, paddingTop: "18px", paddingBottom: "6px", scrollMarginTop: "130px" }} id="regalosNavidad">
 <div style={{ background: "linear-gradient(135deg, #2a0a10, #4a1220 55%, #2a0a10)", border: "1px solid #d4af37", borderRadius: "16px", padding: "22px 16px", textAlign: "center" }}>
