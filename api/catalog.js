@@ -1,4 +1,4 @@
-// Copia del catalogo servida desde la red de Vercel (cacheada). La pagina la
+=// Copia del catalogo servida desde la red de Vercel (cacheada). La pagina la
 // pide en paralelo con la descarga del codigo y asi los primeros perfumes
 // aparecen sin esperar a que cargue e inicie Firestore en el navegador.
 // Cuando Firestore conecta, la pagina se actualiza en vivo como siempre.
@@ -51,13 +51,59 @@ async function leerVersion() {
 // de Vercel, asi que miles de visitas cuestan UNA sola lectura de Firestore cada
 // pocos minutos (en vez de una lectura por documento por visita).
 const COLECCIONES = {
-  productos: { limit: 1500, ttl: 900 },
-  resenas: { limit: 500, ttl: 900 },
-  blogPosts: { limit: 300, ttl: 900 },
+  // Ahorro de lecturas (plan Spark: 50.000/dia): la copia se renueva menos seguido. Cuando el admin
+  // cambia un producto, la pagina pide "?v=<version>" y eso trae la copia nueva al instante.
+  productos: { limit: 1500, ttl: 3600 },
+  resenas: { limit: 500, ttl: 3600 },
+  blogPosts: { limit: 300, ttl: 3600 },
   cupones: { limit: 200, ttl: 600 },
   combos: { limit: 200, ttl: 600 },
 };
 const ultimoBueno = {};
+
+// Aviso de version del catalogo y documentos de configuracion del sitio (banner, orden del catalogo,
+// combo por cantidad). Antes cada visitante los escuchaba en vivo con Firestore (varias lecturas por
+// visita); ahora salen de aca, cacheados en la red de Vercel, y no cuestan lecturas por visitante.
+const DOCS_CONFIG = { banner: "_site_banner", catalogOrder: "_site_catalog_order", perfumeCombo: "_site_perfume_combo" };
+const BASE_DOCS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+
+async function manejarEspecial(col, res) {
+  try {
+    if (col === "version") {
+      const v = await leerVersion();
+      res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+      res.status(200).json({ v });
+      return;
+    }
+    const resp = await fetch(BASE_DOCS + ":batchGet?key=" + API_KEY, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ documents: Object.values(DOCS_CONFIG).map((id) => "projects/" + PROJECT_ID + "/databases/(default)/documents/productos/" + id) }),
+    });
+    if (!resp.ok) {
+      console.error("CATALOG_CONFIG_ERROR", resp.status, await resp.text());
+      if (ultimoBueno.config) {
+        res.setHeader("Cache-Control", "public, s-maxage=60");
+        res.status(200).json(ultimoBueno.config);
+        return;
+      }
+      res.status(502).json({ error: "No pudimos leer la configuracion." });
+      return;
+    }
+    const rows = await resp.json();
+    const out = { banner: null, catalogOrder: null, perfumeCombo: null };
+    const porId = {};
+    for (const r of rows) if (r.found) porId[r.found.name.split("/").pop()] = { id: r.found.name.split("/").pop(), ...fromFields(r.found.fields) };
+    for (const [k, id] of Object.entries(DOCS_CONFIG)) out[k] = porId[id] || null;
+    ultimoBueno.config = out;
+    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=1800");
+    res.status(200).json(out);
+  } catch (e) {
+    console.error("CATALOG_CONFIG_EXCEPTION", e);
+    if (ultimoBueno.config) { res.status(200).json(ultimoBueno.config); return; }
+    res.status(500).json({ error: "Error interno." });
+  }
+}
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
@@ -65,6 +111,10 @@ export default async function handler(req, res) {
     return;
   }
   const col = String((req.query && req.query.col) || "productos");
+  if (col === "version" || col === "config") {
+    await manejarEspecial(col, res);
+    return;
+  }
   const cfg = COLECCIONES[col];
   if (!cfg) {
     res.status(400).json({ error: "Coleccion no valida." });
@@ -108,7 +158,7 @@ export default async function handler(req, res) {
       res.setHeader("Access-Control-Expose-Headers", "X-Catalog-Version");
     }
     // Con ?v=<version> la URL es unica por cada cambio del admin: se puede cachear mas tiempo.
-    res.setHeader("Cache-Control", "public, s-maxage=" + (vq ? 3600 : cfg.ttl) + ", stale-while-revalidate=3600");
+    res.setHeader("Cache-Control", "public, s-maxage=" + (vq ? 21600 : cfg.ttl) + ", stale-while-revalidate=3600");
     res.status(200).json(data);
   } catch (e) {
     console.error("CATALOG_EXCEPTION", e);
