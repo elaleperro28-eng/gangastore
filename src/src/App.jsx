@@ -2138,7 +2138,7 @@ if (!catalogOrderForm) return;
 setCatalogOrderSaving(true);
 try {
 await setDoc(doc(db, "productos", "_site_catalog_order"), {
-modo: catalogOrderForm.modo || "novedades",
+modo: catalogOrderForm.modo || "recomendado",
 categoriaClave: catalogOrderForm.categoriaClave || "",
 manualIds: catalogOrderForm.manualIds || [],
 updatedAt: serverTimestamp(),
@@ -3693,8 +3693,16 @@ alert(`Migracion terminada: ${migradas} producto(s) migrados a Cloudinary, ${con
 // Aplica el orden elegido por el admin (panel "Orden del catalogo") a una
 // lista ya filtrada de productos. Se usa solo cuando el cliente tiene el
 // sort en "Novedades" (relevancia); si el cliente elige otro orden, ese manda.
+// Orden "recomendado" (por defecto): primero lo que hay en stock, despues por pedido, al final agotados;
+// dentro de cada grupo, primero los "mas vendidos". El resto conserva el orden de novedades.
+const ordenRecomendado = (list) => {
+const rank = (p) => { const d = getProductDisp(p); return d === "stock" ? 2 : d === "agotado" ? 0 : 1; };
+const mv = (p) => ((p.etiquetas || []).includes("mas_vendidos") ? 1 : 0);
+return [...list].sort((a, b) => (rank(b) - rank(a)) || (mv(b) - mv(a)));
+};
 const applyCatalogOrder = (list, config) => {
-if (!config || !config.modo || config.modo === "novedades") return list;
+if (!config || !config.modo || config.modo === "recomendado") return ordenRecomendado(list);
+if (config.modo === "novedades") return list;
 if (config.modo === "categoria" && config.categoriaClave) {
 const [campo, valor] = config.categoriaClave.split(":");
 const matches = [];
@@ -3787,6 +3795,8 @@ filteredProducts = [...filteredProducts].sort((a, b) => getProductPrice(b) - get
 filteredProducts = [...filteredProducts].sort((a, b) => ((b.etiquetas || []).includes("mas_vendidos") ? 1 : 0) - ((a.etiquetas || []).includes("mas_vendidos") ? 1 : 0));
 } else if (sortBy === "relevancia") {
 filteredProducts = applyCatalogOrder(filteredProducts, catalogOrderConfig);
+} else if (sortBy === "novedades") {
+// sin reordenar: viene de mas nuevo a mas viejo
 }
 
 let searchSuggest = "";
@@ -4449,7 +4459,7 @@ return encontrados.length === 0 ? (
 {adminTab === "productos" && adminSub.productos === "orden" && (
 <>
 {(() => {
-const co = catalogOrderForm || { modo: (catalogOrderConfig && catalogOrderConfig.modo) || "novedades", categoriaClave: (catalogOrderConfig && catalogOrderConfig.categoriaClave) || "", manualIds: (catalogOrderConfig && catalogOrderConfig.manualIds) || [] };
+const co = catalogOrderForm || { modo: (catalogOrderConfig && catalogOrderConfig.modo) || "recomendado", categoriaClave: (catalogOrderConfig && catalogOrderConfig.categoriaClave) || "", manualIds: (catalogOrderConfig && catalogOrderConfig.manualIds) || [] };
 const manualProducts = co.manualIds.map(id => dedupedProducts.find(p => p.id === id)).filter(Boolean);
 const manualSearchResults = catalogManualSearch.trim() ? dedupedProducts.filter(p => !co.manualIds.includes(p.id) && normalizeTxt(getProductName(p)).includes(normalizeTxt(catalogManualSearch))).slice(0, 8) : [];
 const moveManual = (idx, dir) => {
@@ -4464,11 +4474,15 @@ const addManual = (id) => { setCatalogOrderForm({ ...co, manualIds: [...co.manua
 return (
 <div style={{ ...S.adminCard, marginBottom: "24px" }}>
 <h3 style={{ margin: "0 0 6px" }}>🔀 Orden del catálogo</h3>
-<p style={{ margin: "0 0 16px", color: "#bdbdbd", fontSize: "13px" }}>Elegi en que orden ven los clientes los productos al entrar a la tienda, en vez de mostrar siempre los cargados mas recientemente primero. Esto aplica cuando el cliente tiene el orden en "Novedades"; si elige "Mas vendidos" o un orden por precio, ese manda.</p>
+<p style={{ margin: "0 0 16px", color: "#bdbdbd", fontSize: "13px" }}>Elegi en que orden ven los clientes los productos al entrar a la tienda, en vez de mostrar siempre los cargados mas recientemente primero. Esto aplica cuando el cliente tiene el orden en "Recomendados"; si elige "Mas vendidos" o un orden por precio, ese manda.</p>
 <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "16px" }}>
 <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#fff", fontSize: "14px", cursor: "pointer" }}>
+<input type="radio" name="catalogOrderModo" checked={co.modo === "recomendado"} onChange={() => setCatalogOrderForm({ ...co, modo: "recomendado" })} />
+Recomendado: lo que hay en stock primero y los mas vendidos arriba (por defecto)
+</label>
+<label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#fff", fontSize: "14px", cursor: "pointer" }}>
 <input type="radio" name="catalogOrderModo" checked={co.modo === "novedades"} onChange={() => setCatalogOrderForm({ ...co, modo: "novedades" })} />
-Mas nuevo primero (orden actual por defecto)
+Mas nuevo primero
 </label>
 <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#fff", fontSize: "14px", cursor: "pointer" }}>
 <input type="radio" name="catalogOrderModo" checked={co.modo === "categoria"} onChange={() => setCatalogOrderForm({ ...co, modo: "categoria" })} />
@@ -5821,7 +5835,8 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "center", maxWidth: "620px", margin: "0 auto 8px" }}>
 
 <select style={{ ...S.select, flex: "0 1 190px", maxWidth: "190px", padding: "8px 12px" }} value={sortBy} onChange={e => setSortBy(e.target.value)} disabled={!!searchQuery.trim()} title={searchQuery.trim() ? "Al buscar, se ordena por relevancia" : "Ordenar por"}>
-<option value="relevancia">Ordenar: Novedades</option>
+<option value="relevancia">Ordenar: Recomendados</option>
+<option value="novedades">Ordenar: Novedades</option>
 <option value="vendidos">Ordenar: Más vendidos</option>
 <option value="precio_asc">Ordenar: Precio menor a mayor</option>
 <option value="precio_desc">Ordenar: Precio mayor a menor</option>
