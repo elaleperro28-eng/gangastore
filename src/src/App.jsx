@@ -3382,9 +3382,12 @@ if (getProductCategoria(p) === "perfume") return true;
 const name = getProductName(p).toLowerCase();
 return name.includes("perfum") || name.includes("edp") || name.includes("elixir") || name.includes("victoria secret") || name.includes("lattafa") || name.includes("bharara") || name.includes("phantom") || name.includes("givenchy") || name.includes("paco rabane") || name.includes("yara") || name.includes("club de nuit");
 };
-// Los "mas vendidos" que se destacan: perfumes en stock con la etiqueta (sin cosmeticos, Gift Cards ni los que
-// ya muestran "ultima unidad"), los primeros MAS_VENDIDO_MAX segun el orden de la tienda.
-const masVendidoTopIds = new Set(products.filter(p => (p.etiquetas || []).includes("mas_vendidos") && !(p.etiquetas || []).includes("cosmeticos") && !esGiftCard(p) && !/victoria/i.test(getProductName(p)) && getProductDisp(p) === "stock" && !(Number(p.stockBajo) > 0 && Number(p.stockBajo) <= 5)).slice(0, MAS_VENDIDO_MAX).map(p => p.id));
+// Los "mas vendidos" que se destacan: los primeros MAS_VENDIDO_MAX perfumes en stock (sin cosmeticos, Gift Cards ni los que
+// ya muestran "ultima unidad"). Si el admin armo un orden manual, se toman de esa lista (en ese orden); si no, los que tienen la etiqueta.
+const masVendidoCandidatos = (catalogOrderConfig && catalogOrderConfig.modo === "manual" && Array.isArray(catalogOrderConfig.manualIds) && catalogOrderConfig.manualIds.length)
+? (() => { const porId = new Map(products.map(p => [p.id, p])); return catalogOrderConfig.manualIds.map(id => porId.get(id)).filter(Boolean); })()
+: products.filter(p => (p.etiquetas || []).includes("mas_vendidos"));
+const masVendidoTopIds = new Set(masVendidoCandidatos.filter(p => !(p.etiquetas || []).includes("cosmeticos") && !esGiftCard(p) && !/victoria/i.test(getProductName(p)) && getProductDisp(p) === "stock" && !(Number(p.stockBajo) > 0 && Number(p.stockBajo) <= 5)).slice(0, MAS_VENDIDO_MAX).map(p => p.id));
 const cartSuggestions = products.filter(p => isPerfume(p) && !esGiftCard(p) && !cart.some(c => c.id === p.id) && (recentlyViewed.includes(p.id) || (p.etiquetas || []).includes("mas_vendidos"))).sort((a, b) => (recentlyViewed.includes(b.id) ? 1 : 0) - (recentlyViewed.includes(a.id) ? 1 : 0)).slice(0, 3);
 // Productos parecidos para mostrar debajo de la ficha de un producto: primero
 // misma marca, despues mismo tipo/genero, despues misma categoria, sin repetir
