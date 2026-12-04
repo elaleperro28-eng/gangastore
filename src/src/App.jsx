@@ -335,6 +335,57 @@ function HeroFeed({ items }) {
   );
 }
 
+// ---- Combos (packs con precio especial, cargados desde el admin) ----
+const COMBO_VACIO = { nombre: "", tipo: "perfumes", descripcion: "", items: [], precioCombo: "", precioLista: "", fotos: [], incluye: "", etiqueta: "", orden: "", envioGratis: false, agotado: false };
+const COMBO_TIPOS = [["perfumes", "Perfumes"], ["decants", "Decants"], ["regalo", "Regalos"]];
+
+function ComboCard({ c, fotos, lineas, lista, ahorro, pct, fmt, opt, onAdd }) {
+  const ref = useRef(null);
+  const [idx, setIdx] = useState(0);
+  const total = fotos.length;
+  const onScroll = () => { const el = ref.current; if (el && el.clientWidth) { const n = Math.round(el.scrollLeft / el.clientWidth); if (n !== idx) setIdx(n); } };
+  const go = (d) => { const el = ref.current; if (!el) return; const n = Math.max(0, Math.min(total - 1, idx + d)); el.scrollTo({ left: n * el.clientWidth, behavior: "smooth" }); setIdx(n); };
+  const nombres = lineas.map(l => l.nombre);
+  const verTodos = nombres.slice(0, 4);
+  return (
+    <div className="gs-cb-card">
+      <div className="gs-cb-ph">
+        <div className="gs-cb-photos" ref={ref} onScroll={onScroll}>
+          {total === 0 ? <div className="gs-cb-noimg">🎁</div> : fotos.map((u, i) => (
+            <img key={u + i} src={opt(u, "m")} alt={c.nombre + (total > 1 ? " - foto " + (i + 1) : "")} loading={i === 0 ? "eager" : "lazy"} decoding="async" onError={e => { e.currentTarget.style.visibility = "hidden"; }} />
+          ))}
+        </div>
+        {c.etiqueta ? <span className="gs-cb-tag">{c.etiqueta}</span> : null}
+        {pct > 0 ? <span className="gs-cb-pct">-{pct}%</span> : null}
+        {total > 1 && <>
+          <button type="button" className="gs-cb-arr l" aria-label="Foto anterior" onClick={() => go(-1)} disabled={idx === 0}>‹</button>
+          <button type="button" className="gs-cb-arr r" aria-label="Foto siguiente" onClick={() => go(1)} disabled={idx === total - 1}>›</button>
+          <div className="gs-cb-dots">{fotos.map((_, i) => <i key={i} className={i === idx ? "on" : ""} />)}</div>
+        </>}
+        {c.agotado ? <div className="gs-cb-sold">AGOTADO</div> : null}
+      </div>
+      <div className="gs-cb-body">
+        <div className="gs-cb-name">{c.nombre}</div>
+        {c.descripcion ? <div className="gs-cb-desc">{c.descripcion}</div> : null}
+        {(verTodos.length > 0 || c.incluye) && (
+          <ul className="gs-cb-list">
+            {verTodos.map((n, i) => <li key={i}>{n}</li>)}
+            {nombres.length > 4 && <li>+ {nombres.length - 4} más</li>}
+            {c.incluye ? <li className="inc">🎁 {c.incluye}</li> : null}
+          </ul>
+        )}
+        {c.envioGratis ? <div className="gs-cb-ship">🚚 Envío gratis a todo el país</div> : null}
+        <div className="gs-cb-price">
+          {lista > 0 && lista > (Number(c.precioCombo) || 0) && <div className="old">{fmt(lista)}</div>}
+          <div className="now">{fmt(c.precioCombo)}</div>
+          {ahorro > 0 && <div className="save">Ahorrás {fmt(ahorro)}</div>}
+        </div>
+        <button type="button" className="gs-cb-btn" disabled={!!c.agotado} onClick={onAdd}>{c.agotado ? "Agotado" : "Agregar combo al carrito"}</button>
+      </div>
+    </div>
+  );
+}
+
 // Guirnalda de luces navidenas (solo decoracion, CSS puro).
 const GS_XM_COLORS = ["#ff4b4b", "#ffd24a", "#4bd36a", "#4aa8ff", "#ff7ad9"];
 function XmasLights({ extra }) {
@@ -550,7 +601,8 @@ const [perfumeComboConfig, setPerfumeComboConfig] = useState(null);
 const [perfumeComboForm, setPerfumeComboForm] = useState(null);
 const [perfumeComboSaving, setPerfumeComboSaving] = useState(false);
 const [combos, setCombos] = useState([]);
-const [comboForm, setComboForm] = useState({ nombre: "", productIds: [], precioCombo: "", imagen: "" });
+const [comboForm, setComboForm] = useState(COMBO_VACIO);
+const [comboTab, setComboTab] = useState("todos");
 const [editingComboId, setEditingComboId] = useState(null);
 const [comboSaving, setComboSaving] = useState(false);
 const [comboSearch, setComboSearch] = useState("");
@@ -2128,44 +2180,71 @@ showToast("No se pudo guardar");
 setPerfumeComboSaving(false);
 };
 
-// Combos armados a mano: CRUD sobre la coleccion "combos". La imagen es
-// opcional (si no se sube ninguna, se usa la foto del primer producto del
-// combo al mostrarlo en el catalogo).
-const handleComboImageUpload = async (file) => {
-if (!file) return;
+// Combos armados a mano: CRUD sobre la coleccion "combos". Cada combo tiene varias
+// fotos reales (la primera es la principal), contenido (perfumes y/o decants de 5/10 ml),
+// precio especial y opciones (etiqueta, envio gratis, agotado, orden).
+const handleComboImagesUpload = async (fileList) => {
+const files = Array.from(fileList || []);
+if (files.length === 0) return;
 setComboUploading(true);
+let fallo = false;
+for (const file of files) {
 try {
 const link = await uploadFileToCloudinary(file);
-setComboForm(f => ({ ...f, imagen: link }));
-} catch (e) {
-showToast("No pudimos subir la imagen");
+setComboForm(f => ({ ...f, fotos: [...(f.fotos || []), link].slice(0, 8) }));
+} catch (e) { fallo = true; }
 }
+if (fallo) showToast("Alguna foto no se pudo subir, probá de nuevo");
 setComboUploading(false);
 };
-const handleToggleComboProduct = (id) => {
-setComboForm(f => {
-const already = f.productIds.includes(id);
-return { ...f, productIds: already ? f.productIds.filter(x => x !== id) : [...f.productIds, id] };
-});
+const handleComboFotoQuitar = (i) => setComboForm(f => ({ ...f, fotos: (f.fotos || []).filter((_, k) => k !== i) }));
+const handleComboFotoPrincipal = (i) => setComboForm(f => { const arr = [...(f.fotos || [])]; const [x] = arr.splice(i, 1); return { ...f, fotos: [x, ...arr] }; });
+const handleAddComboItem = (id, d) => setComboForm(f => ({ ...f, items: [...(f.items || []), { id, d }] }));
+const handleRemoveComboItem = (idx) => setComboForm(f => ({ ...f, items: (f.items || []).filter((_, k) => k !== idx) }));
+const comboItemsDe = (c) => (Array.isArray(c.items) && c.items.length ? c.items.map(it => ({ id: it.id, d: Number(it.d) || 0 })) : (c.productIds || []).map(id => ({ id, d: 0 })));
+// Lineas del combo (producto + tamano) con nombre y precio de lista.
+const comboLineasDe = (c, lista) => comboItemsDe(c).map(it => {
+const p = lista.find(x => x.id === it.id);
+if (!p) return null;
+const precio = it.d === 5 ? (Number(p.precioDecant5) || 0) : it.d === 10 ? (Number(p.precioDecant10) || 0) : (Number(getProductPrice(p)) || 0);
+return { p, d: it.d, precio, nombre: (it.d ? "Decant " + it.d + "ml · " : "") + getProductName(p), img: getProductImage(p) };
+}).filter(Boolean);
+const comboFotosDe = (c, lineas) => {
+const f = (Array.isArray(c.fotos) ? c.fotos : []).filter(Boolean);
+if (f.length) return f;
+if (c.imagen) return [c.imagen];
+return lineas.map(l => l.img).filter(Boolean).slice(0, 3);
 };
 const handleSaveCombo = async () => {
 if (!comboForm.nombre.trim()) return alert("Ponele un nombre al combo");
-if (!comboForm.productIds || comboForm.productIds.length < 2) return alert("Elegi al menos 2 productos para el combo");
+const items = comboForm.items || [];
+if (items.length === 0 && !String(comboForm.incluye || "").trim()) return alert("Agregá al menos un producto al combo (o escribí qué incluye)");
 if (!comboForm.precioCombo || Number(comboForm.precioCombo) <= 0) return alert("Ingresa el precio especial del combo");
 setComboSaving(true);
 try {
+const fotos = (comboForm.fotos || []).filter(Boolean);
 const data = {
 nombre: comboForm.nombre.trim(),
-productIds: comboForm.productIds,
+tipo: comboForm.tipo || "perfumes",
+descripcion: String(comboForm.descripcion || "").trim(),
+items,
+productIds: Array.from(new Set(items.map(it => it.id))),
 precioCombo: Number(comboForm.precioCombo),
-imagen: comboForm.imagen || "",
+precioLista: Number(comboForm.precioLista) > 0 ? Number(comboForm.precioLista) : 0,
+fotos,
+imagen: fotos[0] || "",
+incluye: String(comboForm.incluye || "").trim(),
+etiqueta: String(comboForm.etiqueta || "").trim(),
+orden: comboForm.orden === "" || comboForm.orden === null || isNaN(Number(comboForm.orden)) ? 999 : Number(comboForm.orden),
+envioGratis: !!comboForm.envioGratis,
+agotado: !!comboForm.agotado,
 };
 if (editingComboId) {
 await updateDoc(doc(db, "combos", editingComboId), data);
 } else {
 await addDoc(collection(db, "combos"), { ...data, activo: true, createdAt: serverTimestamp() });
 }
-setComboForm({ nombre: "", productIds: [], precioCombo: "", imagen: "" });
+setComboForm(COMBO_VACIO);
 setEditingComboId(null);
 showToast("Combo guardado");
 } catch (e) {
@@ -2174,16 +2253,38 @@ showToast("No se pudo guardar el combo");
 }
 setComboSaving(false);
 };
+const comboAForm = (c) => ({
+nombre: c.nombre || "",
+tipo: c.tipo || "perfumes",
+descripcion: c.descripcion || "",
+items: comboItemsDe(c),
+precioCombo: c.precioCombo || "",
+precioLista: c.precioLista || "",
+fotos: Array.isArray(c.fotos) && c.fotos.length ? c.fotos : (c.imagen ? [c.imagen] : []),
+incluye: c.incluye || "",
+etiqueta: c.etiqueta || "",
+orden: c.orden && c.orden !== 999 ? c.orden : "",
+envioGratis: !!c.envioGratis,
+agotado: !!c.agotado,
+});
 const handleEditCombo = (c) => {
 setEditingComboId(c.id);
-setComboForm({ nombre: c.nombre || "", productIds: c.productIds || [], precioCombo: c.precioCombo || "", imagen: c.imagen || "" });
+setComboForm(comboAForm(c));
+};
+const handleDuplicarCombo = (c) => {
+setEditingComboId(null);
+setComboForm({ ...comboAForm(c), nombre: (c.nombre || "Combo") + " (copia)" });
+showToast("Copia lista: cambiá lo que quieras y tocá Crear combo");
 };
 const handleCancelComboEdit = () => {
 setEditingComboId(null);
-setComboForm({ nombre: "", productIds: [], precioCombo: "", imagen: "" });
+setComboForm(COMBO_VACIO);
 };
 const handleToggleCombo = async (c) => {
 try { await updateDoc(doc(db, "combos", c.id), { activo: !c.activo }); } catch (e) { console.error("COMBO_TOGGLE_ERROR", e); }
+};
+const handleToggleComboAgotado = async (c) => {
+try { await updateDoc(doc(db, "combos", c.id), { agotado: !c.agotado }); } catch (e) { console.error("COMBO_AGOTADO_ERROR", e); }
 };
 const handleDeleteCombo = async (id) => {
 if (!confirm("Eliminar este combo?")) return;
@@ -2593,15 +2694,18 @@ decantSize: size,
 // pisar el precio individual de cada producto en otros lados del carrito.
 // comboItems queda guardado solo para mostrar/informar que trae el combo.
 const addComboToCart = (combo) => {
-const items = (combo.productIds || []).map(id => products.find(p => p.id === id)).filter(Boolean);
-if (items.length === 0) return;
+if (combo.agotado) return;
+const lineas = comboLineasDe(combo, products);
+const fotos = comboFotosDe(combo, lineas);
+if (!(Number(combo.precioCombo) > 0)) return;
 addToCart({
 id: "combo_" + combo.id,
 nombre: "🎁 Combo: " + combo.nombre,
 precio: Number(combo.precioCombo) || 0,
-imageUrl: combo.imagen || getProductImage(items[0]),
+imageUrl: fotos[0] || "",
 isCombo: true,
-comboItems: items.map(p => ({ id: p.id, nombre: getProductName(p) })),
+envioGratis: !!combo.envioGratis,
+comboItems: lineas.map(l => ({ id: l.p.id, nombre: l.nombre })),
 });
 };
 
@@ -4662,67 +4766,126 @@ Activar el descuento automatico
 </div>
 ); })()}
 {(() => {
-const comboSearchResults = comboSearch.trim() ? adminProductsList.filter(p => !comboForm.productIds.includes(p.id) && normalizeTxt(getProductName(p)).includes(normalizeTxt(comboSearch))).slice(0, 8) : [];
-const comboSelectedProducts = comboForm.productIds.map(id => adminProductsList.find(p => p.id === id)).filter(Boolean);
-const precioOriginalCombo = comboSelectedProducts.reduce((a, p) => a + getProductPrice(p), 0);
+const comboSearchResults = comboSearch.trim() ? adminProductsList.filter(p => normalizeTxt(getProductName(p)).includes(normalizeTxt(comboSearch))).slice(0, 8) : [];
+const comboLineasForm = comboLineasDe(comboForm, adminProductsList);
+const sumaLista = comboLineasForm.reduce((a, l) => a + l.precio, 0);
+const listaForm = Number(comboForm.precioLista) > 0 ? Number(comboForm.precioLista) : sumaLista;
+const ahorroForm = Math.max(listaForm - (Number(comboForm.precioCombo) || 0), 0);
+const fotosForm = comboForm.fotos || [];
+const chipBtn = { background: "#1a1a1a", color: "#e8ddc0", border: "1px solid #3a3a3a", borderRadius: "14px", padding: "4px 10px", fontSize: "12px", cursor: "pointer" };
 return (
 <div style={{ ...S.adminCard, marginBottom: "24px" }}>
-<h3 style={{ margin: "0 0 6px" }}>📦 Combos armados (packs con precio especial)</h3>
-<p style={{ margin: "0 0 16px", color: "#bdbdbd", fontSize: "13px" }}>Elegi 2 o mas productos que ya existen y ponele un precio especial de combo. Se muestra como una oferta armada en el catalogo, con un boton para agregar todo el pack al carrito de una.</p>
+<h3 style={{ margin: "0 0 6px" }}>📦 Combos (perfumes, decants y regalos)</h3>
+<p style={{ margin: "0 0 16px", color: "#bdbdbd", fontSize: "13px" }}>Armá un pack con productos de la tienda (perfumes completos o decants de 5/10 ml), ponele un precio especial y subí las fotos reales del combo armado. Se muestra en la portada, en la sección <strong>Combos</strong>, y se agrega al carrito de una.</p>
 <label style={S.label}>Nombre del combo</label>
-<input type="text" value={comboForm.nombre} onChange={e => setComboForm(f => ({ ...f, nombre: e.target.value }))} style={{ ...S.input, marginBottom: "12px" }} placeholder="Ej: Combo Regalo Dia de la Madre" />
+<input type="text" value={comboForm.nombre} onChange={e => setComboForm(f => ({ ...f, nombre: e.target.value }))} style={{ ...S.input, marginBottom: "12px" }} placeholder="Ej: Dúo Noche Árabe" />
+<label style={S.label}>Tipo de combo</label>
+<select value={comboForm.tipo} onChange={e => setComboForm(f => ({ ...f, tipo: e.target.value }))} style={{ ...S.input, marginBottom: "12px" }}>
+{COMBO_TIPOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+</select>
+<label style={S.label}>Descripción corta (opcional)</label>
+<textarea value={comboForm.descripcion} onChange={e => setComboForm(f => ({ ...f, descripcion: e.target.value }))} rows={2} style={{ ...S.input, marginBottom: "12px", fontFamily: "inherit" }} placeholder="Ej: Dos árabes dulces para regalar, en caja de regalo" />
 <label style={S.label}>Buscar y agregar productos</label>
 <input type="text" value={comboSearch} onChange={e => setComboSearch(e.target.value)} style={{ ...S.input, marginBottom: "8px" }} placeholder="Buscar perfume por nombre..." />
 {comboSearchResults.length > 0 && (
 <div style={{ background: "#0f0f0f", border: "1px solid #2b2b2b", borderRadius: "8px", marginBottom: "10px", overflow: "hidden" }}>
 {comboSearchResults.map(p => (
-<div key={p.id} onClick={() => { handleToggleComboProduct(p.id); setComboSearch(""); }} style={{ padding: "8px 12px", cursor: "pointer", fontSize: "13px", borderBottom: "1px solid #2b2b2b" }}>+ {getProductName(p)} · {formatPrice(getProductPrice(p))}</div>
+<div key={p.id} style={{ padding: "8px 12px", fontSize: "13px", borderBottom: "1px solid #2b2b2b", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+<span style={{ flex: "1 1 180px" }}>{getProductName(p)}</span>
+<button type="button" style={chipBtn} onClick={() => handleAddComboItem(p.id, 0)}>+ Perfume {formatPrice(getProductPrice(p))}</button>
+{Number(p.precioDecant5) > 0 && <button type="button" style={chipBtn} onClick={() => handleAddComboItem(p.id, 5)}>+ Decant 5ml {formatPrice(p.precioDecant5)}</button>}
+{Number(p.precioDecant10) > 0 && <button type="button" style={chipBtn} onClick={() => handleAddComboItem(p.id, 10)}>+ Decant 10ml {formatPrice(p.precioDecant10)}</button>}
+</div>
 ))}
 </div>
 )}
-{comboSelectedProducts.length === 0 ? (
-<p style={{ color: "#8a8a8a", fontSize: "13px", marginBottom: "12px" }}>Todavia no elegiste productos para este combo.</p>
+{(comboForm.items || []).length === 0 ? (
+<p style={{ color: "#8a8a8a", fontSize: "13px", marginBottom: "12px" }}>Todavía no elegiste productos para este combo.</p>
 ) : (
 <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "12px" }}>
-{comboSelectedProducts.map(p => (
-<div key={p.id} style={{ display: "flex", alignItems: "center", gap: "8px", background: "#0f0f0f", border: "1px solid #2b2b2b", borderRadius: "8px", padding: "6px 10px" }}>
-<span style={{ flex: 1, fontSize: "13px" }}>{getProductName(p)}</span>
-<span style={{ fontSize: "12px", color: "#9a9a9a" }}>{formatPrice(getProductPrice(p))}</span>
-<button onClick={() => handleToggleComboProduct(p.id)} style={{ ...S.btnGray, padding: "4px 8px" }}>✕</button>
+{(comboForm.items || []).map((it, idx) => { const prod = adminProductsList.find(p => p.id === it.id); const l = prod ? { precio: it.d === 5 ? (Number(prod.precioDecant5) || 0) : it.d === 10 ? (Number(prod.precioDecant10) || 0) : (Number(getProductPrice(prod)) || 0) } : null; return (
+<div key={idx} style={{ display: "flex", alignItems: "center", gap: "8px", background: "#0f0f0f", border: "1px solid #2b2b2b", borderRadius: "8px", padding: "6px 10px" }}>
+<span style={{ flex: 1, fontSize: "13px" }}>{prod ? ((it.d ? "Decant " + it.d + "ml · " : "") + getProductName(prod)) : "(producto eliminado)"}</span>
+<span style={{ fontSize: "12px", color: "#9a9a9a" }}>{l ? formatPrice(l.precio) : ""}</span>
+<button type="button" onClick={() => handleRemoveComboItem(idx)} style={{ ...S.btnGray, padding: "4px 8px" }}>✕</button>
 </div>
-))}
-<div style={{ fontSize: "13px", color: "#bdbdbd", marginTop: "4px" }}>Precio de lista sumado: {formatPrice(precioOriginalCombo)}</div>
+); })}
+<div style={{ fontSize: "13px", color: "#bdbdbd", marginTop: "4px" }}>Precio de lista sumado: {formatPrice(sumaLista)}</div>
 </div>
 )}
+<label style={S.label}>Qué más incluye (opcional, texto libre)</label>
+<input type="text" value={comboForm.incluye} onChange={e => setComboForm(f => ({ ...f, incluye: e.target.value }))} style={{ ...S.input, marginBottom: "12px" }} placeholder="Ej: Neceser de regalo + tarjeta con dedicatoria" />
+<div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "6px" }}>
+<div style={{ flex: "1 1 200px" }}>
 <label style={S.label}>Precio especial del combo</label>
-<input type="number" value={comboForm.precioCombo} onChange={e => setComboForm(f => ({ ...f, precioCombo: e.target.value }))} style={{ ...S.input, marginBottom: "12px" }} placeholder="Ej: 95000" />
-<label style={S.label}>Imagen del combo (opcional, si no subis ninguna se usa la foto del primer producto)</label>
-<div style={{ display: "flex", gap: "10px", alignItems: "center", marginBottom: "12px", flexWrap: "wrap" }}>
-<input type="file" accept="image/*" onChange={e => handleComboImageUpload(e.target.files[0])} />
-{comboUploading && <span style={{ color: "#9a9a9a", fontSize: "13px" }}>Subiendo...</span>}
-{comboForm.imagen && <img src={comboForm.imagen} alt="preview" style={{ width: "70px", height: "70px", objectFit: "cover", borderRadius: "8px" }} />}
+<input type="number" value={comboForm.precioCombo} onChange={e => setComboForm(f => ({ ...f, precioCombo: e.target.value }))} style={{ ...S.input }} placeholder="Ej: 95000" />
 </div>
-<div style={{ display: "flex", gap: "10px" }}>
-<button onClick={handleSaveCombo} disabled={comboSaving} style={{ ...S.btn, padding: "10px 20px", opacity: comboSaving ? 0.6 : 1 }}>{comboSaving ? "Guardando..." : (editingComboId ? "Guardar cambios" : "Crear combo")}</button>
-{editingComboId && <button onClick={handleCancelComboEdit} style={{ ...S.btnOutline, padding: "10px 20px" }}>Cancelar edicion</button>}
+<div style={{ flex: "1 1 200px" }}>
+<label style={S.label}>Precio de lista tachado (opcional)</label>
+<input type="number" value={comboForm.precioLista} onChange={e => setComboForm(f => ({ ...f, precioLista: e.target.value }))} style={{ ...S.input }} placeholder={sumaLista > 0 ? "Si lo dejás vacío: " + sumaLista : "Ej: 120000"} />
+</div>
+</div>
+<div style={{ fontSize: "12.5px", color: ahorroForm > 0 ? "#9ddb9d" : "#9a9a9a", marginBottom: "12px" }}>{!(Number(comboForm.precioCombo) > 0) ? "Poné el precio especial para ver el ahorro." : ahorroForm > 0 ? "Se mostrará: Ahorrás " + formatPrice(ahorroForm) + " (-" + Math.round((ahorroForm / listaForm) * 100) + "%)" : "Sin ahorro visible (el precio del combo no es menor que el de lista)."}</div>
+<label style={S.label}>Fotos reales del combo (podés subir varias; la primera es la principal)</label>
+<div style={{ display: "flex", gap: "10px", alignItems: "center", marginBottom: "10px", flexWrap: "wrap" }}>
+<input type="file" accept="image/*" multiple onChange={e => { handleComboImagesUpload(e.target.files); e.target.value = ""; }} />
+{comboUploading && <span style={{ color: "#9a9a9a", fontSize: "13px" }}>Subiendo...</span>}
+</div>
+{fotosForm.length > 0 && (
+<div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "12px" }}>
+{fotosForm.map((u, i) => (
+<div key={u + i} style={{ width: "92px", textAlign: "center" }}>
+<img src={u} alt={"foto " + (i + 1)} style={{ width: "92px", height: "92px", objectFit: "cover", borderRadius: "8px", border: i === 0 ? "2px solid #d4af37" : "1px solid #2b2b2b" }} />
+<div style={{ display: "flex", gap: "4px", justifyContent: "center", marginTop: "4px" }}>
+{i !== 0 && <button type="button" onClick={() => handleComboFotoPrincipal(i)} title="Hacer principal" style={{ ...chipBtn, padding: "2px 7px" }}>★</button>}
+<button type="button" onClick={() => handleComboFotoQuitar(i)} title="Quitar foto" style={{ ...chipBtn, padding: "2px 7px" }}>✕</button>
+</div>
+{i === 0 && <div style={{ fontSize: "10px", color: "#d4af37", fontWeight: 700 }}>PRINCIPAL</div>}
+</div>
+))}
+</div>
+)}
+<div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "12px" }}>
+<div style={{ flex: "1 1 200px" }}>
+<label style={S.label}>Etiqueta destacada (opcional)</label>
+<input type="text" value={comboForm.etiqueta} onChange={e => setComboForm(f => ({ ...f, etiqueta: e.target.value }))} style={{ ...S.input }} placeholder="Ej: Más vendido, Edición Navidad" />
+</div>
+<div style={{ flex: "1 1 140px" }}>
+<label style={S.label}>Orden (1 = primero)</label>
+<input type="number" value={comboForm.orden} onChange={e => setComboForm(f => ({ ...f, orden: e.target.value }))} style={{ ...S.input }} placeholder="Opcional" />
+</div>
+</div>
+<div style={{ display: "flex", gap: "20px", flexWrap: "wrap", marginBottom: "16px", fontSize: "14px" }}>
+<label style={{ display: "flex", gap: "8px", alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={!!comboForm.envioGratis} onChange={e => setComboForm(f => ({ ...f, envioGratis: e.target.checked }))} /> 🚚 Envío gratis a todo el país</label>
+<label style={{ display: "flex", gap: "8px", alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={!!comboForm.agotado} onChange={e => setComboForm(f => ({ ...f, agotado: e.target.checked }))} /> Agotado (se ve pero no se puede comprar)</label>
+</div>
+<div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+<button onClick={handleSaveCombo} disabled={comboSaving || comboUploading} style={{ ...S.btn, padding: "10px 20px", opacity: comboSaving || comboUploading ? 0.6 : 1 }}>{comboSaving ? "Guardando..." : (editingComboId ? "Guardar cambios" : "Crear combo")}</button>
+{(editingComboId || comboForm.nombre || (comboForm.items || []).length > 0) && <button onClick={handleCancelComboEdit} style={{ ...S.btnOutline, padding: "10px 20px" }}>{editingComboId ? "Cancelar edición" : "Limpiar formulario"}</button>}
 </div>
 <h3 style={{ marginTop: "24px", marginBottom: "16px" }}>Combos existentes ({combos.length})</h3>
 {combos.length === 0 ? (
-<p style={{ color: "#7a7a7a" }}>Todavia no armaste ningun combo.</p>
+<p style={{ color: "#7a7a7a" }}>Todavía no armaste ningún combo.</p>
 ) : (
-combos.map(c => (
+[...combos].sort((x, y) => (Number(x.orden) || 999) - (Number(y.orden) || 999)).map(c => {
+const lns = comboLineasDe(c, adminProductsList);
+const fts = comboFotosDe(c, lns);
+const tipoL = (COMBO_TIPOS.find(([k]) => k === (c.tipo || "perfumes")) || [0, "Perfumes"])[1];
+return (
 <div key={c.id} style={{ ...S.adminCard, marginBottom: "12px", display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap", opacity: c.activo ? 1 : 0.55 }}>
-{c.imagen && <img src={c.imagen} alt={c.nombre} style={{ width: "60px", height: "60px", objectFit: "cover", borderRadius: "8px" }} />}
+{fts[0] && <img src={fts[0]} alt={c.nombre} style={{ width: "60px", height: "60px", objectFit: "cover", borderRadius: "8px" }} />}
 <div style={{ flex: 1, minWidth: "180px" }}>
 <strong>{c.nombre}</strong>
-<div style={{ color: "#bdbdbd", fontSize: "13px" }}>{(c.productIds || []).length} productos · {formatPrice(c.precioCombo)}</div>
-<div style={{ color: c.activo ? "#9ddb9d" : "#e0b84a", fontSize: "11px", fontWeight: "700" }}>{c.activo ? "ACTIVO" : "PAUSADO"}</div>
+<div style={{ color: "#bdbdbd", fontSize: "13px" }}>{tipoL} · {comboItemsDe(c).length} productos · {fts.length} foto{fts.length === 1 ? "" : "s"} · {formatPrice(c.precioCombo)}</div>
+<div style={{ fontSize: "11px", fontWeight: "700" }}><span style={{ color: c.activo ? "#9ddb9d" : "#e0b84a" }}>{c.activo ? "ACTIVO" : "PAUSADO"}</span>{c.agotado ? <span style={{ color: "#ff8a8a" }}> · AGOTADO</span> : null}{c.envioGratis ? <span style={{ color: "#9ddb9d" }}> · ENVÍO GRATIS</span> : null}</div>
 </div>
 <button onClick={() => handleEditCombo(c)} style={{ ...S.btnOutline, padding: "8px 14px", fontSize: "13px" }}>Editar</button>
+<button onClick={() => handleDuplicarCombo(c)} style={{ ...S.btnOutline, padding: "8px 14px", fontSize: "13px" }}>Duplicar</button>
+<button onClick={() => handleToggleComboAgotado(c)} style={{ ...S.btnOutline, padding: "8px 14px", fontSize: "13px" }}>{c.agotado ? "Hay stock" : "Marcar agotado"}</button>
 <button onClick={() => handleToggleCombo(c)} style={{ ...S.btnOutline, padding: "8px 14px", fontSize: "13px" }}>{c.activo ? "Pausar" : "Activar"}</button>
 <button onClick={() => handleDeleteCombo(c.id)} style={{ background: "#cc0000", color: "#fff", border: "none", padding: "8px 14px", borderRadius: "6px", cursor: "pointer", fontSize: "13px" }}>Eliminar</button>
 </div>
-))
+); })
 )}
 </div>
 ); })()}
@@ -5254,9 +5417,12 @@ const bnFg = bnNav ? "#fff3d6" : "#0b0b0b";
 // En celular la seccion de regalos y el visor estan ocultos: "Ver regalos" lleva directo a los productos.
 const irARegalos = () => {
   const el = document.getElementById("regalosNavidad");
-  const destino = el && el.offsetParent !== null ? el : document.getElementById("productsSection");
+  const cb = document.getElementById("combosSection");
+  const destino = el && el.offsetParent !== null ? el : (cb || document.getElementById("productsSection"));
   if (destino) destino.scrollIntoView({ behavior: "smooth" });
 };
+const combosActivos = combos.filter(c => c.activo).sort((x, y) => (Number(x.orden) || 999) - (Number(y.orden) || 999));
+const irACombos = () => { const el = document.getElementById("combosSection"); if (el) el.scrollIntoView({ behavior: "smooth" }); };
 const heroItems = navidadOn ? (() => {
   const base = dedupedProducts.filter(pp => !esGiftCard(pp) && !(pp.etiquetas || []).includes("cosmeticos") && getProductDisp(pp) === "stock" && getProductImage(pp));
   const top = base.filter(pp => (pp.etiquetas || []).includes("mas_vendidos"));
@@ -5302,6 +5468,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </div>
 <div className="gs-search-bar-desktop" style={{ position: "sticky", top: 0, zIndex: 80, background: "#0f0f0f", padding: "12px 250px 12px 20px", borderBottom: "1px solid #2b2b2b" }}><div style={{ maxWidth: "720px", margin: "0 auto" }}>{searchBox()}</div></div>
 <div className="gs-quick-chips" style={{ display: "flex", gap: "8px", overflowX: "auto", padding: "10px 14px", background: "#0f0f0f", borderBottom: "1px solid #2b2b2b", WebkitOverflowScrolling: "touch" }}>
+{combosActivos.length > 0 && <button type="button" onClick={irACombos} style={{ flexShrink: 0, background: "#d4af37", color: "#0b0b0b", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🎁 Combos</button>}
 {navidadOn && <button type="button" onClick={irARegalos} style={{ flexShrink: 0, background: "#8a1a2b", color: "#fff3d6", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🎄 Regalos de Navidad</button>}
 {[["perfumes", "Perfumes"], ["arabes", "Árabes"], ["disenador", "Diseñador"], ["decants", "Decants"], ["cosmeticos", "Cosméticos"], ["giftcards", "🎁 Gift Cards"], ["menos100k", "Menos de $100.000"], ["mas_vendidos", "Más vendidos"], ["todos", "Ver todo"]].map(([k, l]) => (
 <button key={k} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(k); }} style={{ flexShrink: 0, background: "transparent", color: "#e8ddc0", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
@@ -5523,6 +5690,69 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </div>
 )}
 {navidadOn && <XmasLights />}
+{combosActivos.length > 0 && !productsLoading && (() => {
+const tiposPresentes = COMBO_TIPOS.filter(([k]) => combosActivos.some(c => (c.tipo || "perfumes") === k));
+const tabActual = comboTab !== "todos" && !tiposPresentes.some(([k]) => k === comboTab) ? "todos" : comboTab;
+const visibles = combosActivos.filter(c => tabActual === "todos" || (c.tipo || "perfumes") === tabActual);
+return (
+<div className="gs-cb" style={{ ...S.section, paddingTop: "18px", paddingBottom: "10px", scrollMarginTop: "130px" }} id="combosSection">
+<style>{`
+.gs-cb-row{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;}
+.gs-cb-card{flex:0 0 270px;scroll-snap-align:start;background:linear-gradient(180deg,#3a0d18,#240812);border:1px solid #d4af37;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 22px rgba(60,10,20,.25);}
+.gs-cb-ph{position:relative;background:#fff;}
+.gs-cb-photos{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;aspect-ratio:1/1;}
+.gs-cb-photos::-webkit-scrollbar{display:none;}
+.gs-cb-photos img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;background:#fff;}
+.gs-cb-noimg{flex:0 0 100%;display:flex;align-items:center;justify-content:center;font-size:64px;background:#f5efe0;}
+.gs-cb-tag{position:absolute;left:10px;top:10px;background:#d4af37;color:#0b0b0b;font-weight:800;font-size:11.5px;padding:4px 10px;border-radius:12px;}
+.gs-cb-pct{position:absolute;right:10px;top:10px;background:#8a1a2b;color:#fff3d6;font-weight:800;font-size:12px;padding:4px 9px;border-radius:12px;border:1px solid #d4af37;}
+.gs-cb-arr{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0;}
+.gs-cb-arr.l{left:8px;}.gs-cb-arr.r{right:8px;}.gs-cb-arr:disabled{opacity:.25;cursor:default;}
+.gs-cb-dots{position:absolute;left:0;right:0;bottom:8px;display:flex;gap:5px;justify-content:center;pointer-events:none;}
+.gs-cb-dots i{width:6px;height:6px;border-radius:50%;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.7);}
+.gs-cb-dots i.on{background:#d4af37;border-color:#d4af37;}
+.gs-cb-sold{position:absolute;inset:0;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;letter-spacing:2px;font-size:20px;}
+.gs-cb-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1;color:#f5e3a1;}
+.gs-cb-name{font-family:'Playfair Display',serif;font-weight:800;font-size:17px;line-height:1.25;color:#fff3d6;}
+.gs-cb-desc{font-size:12.5px;color:#e8ddc0;line-height:1.4;}
+.gs-cb-list{margin:0;padding:0;list-style:none;font-size:12.5px;color:#e8ddc0;line-height:1.45;}
+.gs-cb-list li{padding-left:14px;position:relative;}
+.gs-cb-list li:before{content:"•";position:absolute;left:2px;color:#d4af37;}
+.gs-cb-list li.inc{color:#f5e3a1;font-weight:700;}.gs-cb-list li.inc:before{content:"";}
+.gs-cb-ship{font-size:12px;font-weight:800;color:#9ddb9d;}
+.gs-cb-price{margin-top:auto;}
+.gs-cb-price .old{font-size:12.5px;color:#a89a86;text-decoration:line-through;}
+.gs-cb-price .now{font-size:22px;font-weight:900;color:#d4af37;}
+.gs-cb-price .save{font-size:12.5px;font-weight:800;color:#9ddb9d;}
+.gs-cb-btn{background:linear-gradient(135deg,#d4af37,#b8912a);color:#0b0b0b;border:none;border-radius:10px;padding:11px 12px;font-weight:800;font-size:14px;cursor:pointer;}
+.gs-cb-btn:disabled{background:#4a4a4a;color:#bbb;cursor:not-allowed;}
+.gs-cb-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 12px;}
+@media(min-width:701px){.gs-cb-row{flex-wrap:wrap;overflow:visible;justify-content:center;}.gs-cb-card{flex:1 1 250px;max-width:285px;}}
+@media(max-width:700px){.gs-cb-card{flex-basis:78vw;max-width:310px;}.gs-cb-arr{display:none;}.gs-cb-tabs{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;}.gs-cb-tabs button{flex:0 0 auto;}}
+`}</style>
+<div style={{ ...S.sectionTitle, fontSize: "20px", marginBottom: "6px", paddingBottom: "4px" }}>{navidadOn ? "🎁 Combos para regalar en Navidad" : "🎁 Combos y Ofertas"}</div>
+<div style={{ textAlign: "center", color: "#5a4a3a", fontSize: "13.5px", marginBottom: "12px" }}>Packs armados por nosotros, con precio final de combo. Mirá las fotos reales de cada uno.</div>
+{tiposPresentes.length > 1 && (
+<div className="gs-cb-tabs">
+{[["todos", "Todos"], ...tiposPresentes].map(([k, l]) => (
+<button key={k} type="button" onClick={() => setComboTab(k)} style={{ ...S.filterBtnCategory(tabActual === k) }}>{l}</button>
+))}
+</div>
+)}
+<div className="gs-cb-row">
+{visibles.map(c => {
+const lineas = comboLineasDe(c, products);
+const fotos = comboFotosDe(c, lineas);
+const suma = lineas.reduce((a, l) => a + l.precio, 0);
+const lista = Number(c.precioLista) > 0 ? Number(c.precioLista) : suma;
+const precio = Number(c.precioCombo) || 0;
+const ahorro = Math.max(lista - precio, 0);
+const pct = lista > 0 && ahorro > 0 ? Math.round((ahorro / lista) * 100) : 0;
+return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} ahorro={ahorro} pct={pct} fmt={formatPrice} opt={optimizeImg} onAdd={() => addComboToCart(c)} />;
+})}
+</div>
+</div>
+); })()}
 <div className={navidadOn ? "gs-xm" : undefined} style={{ ...S.section, paddingTop: "12px", scrollMarginTop: "130px", position: navidadOn ? "relative" : undefined }} id="productsSection">
 {navidadOn && <><div className="gs-xm-bauble" style={{ right: "6%" }} aria-hidden="true" /><div className="gs-xm-bauble b2" style={{ right: "11%", height: "46px", animationDelay: "-1.4s" }} aria-hidden="true" /></>}
 <div style={{ ...S.sectionTitle, fontSize: "18px", marginBottom: "8px", paddingBottom: "4px" }}>{navidadOn ? "🎄 Productos Disponibles ✨" : "Productos Disponibles"}</div>
@@ -5714,34 +5944,6 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <button onClick={() => { setFilter("decants"); setTimeout(() => document.getElementById("productsSection")?.scrollIntoView({ behavior: "smooth" }), 60); }} style={{ display: "flex", alignItems: "center", gap: "7px", background: "rgba(212,175,55,0.08)", border: "1px solid rgba(212,175,55,0.4)", borderRadius: "24px", padding: "8px 16px", fontSize: "12.5px", color: "#d4af37", fontWeight: 700, letterSpacing: "0.2px", cursor: "pointer" }}>
 🎁 Llevate {DECANT_COMBO_MIN} decants distintos y obtené {Math.round(DECANT_COMBO_DISCOUNT_PCT * 100)}% OFF
 </button>
-</div>
-</div>
-)}
-{combos.filter(c => c.activo).length > 0 && (
-<div style={{ ...S.section, paddingTop: "12px" }}>
-<div style={{ ...S.sectionTitle, fontSize: "18px", marginBottom: "12px", paddingBottom: "4px" }}>🎁 Combos y Ofertas</div>
-<div style={{ display: "flex", gap: "16px", overflowX: "auto", paddingBottom: "8px" }}>
-{combos.filter(c => c.activo).map(c => {
-const comboItems = (c.productIds || []).map(id => products.find(p => p.id === id)).filter(Boolean);
-const precioOriginal = comboItems.reduce((a, p) => a + getProductPrice(p), 0);
-const ahorroCombo = Math.max(precioOriginal - (Number(c.precioCombo) || 0), 0);
-const imgCombo = c.imagen || (comboItems[0] ? getProductImage(comboItems[0]) : "");
-return (
-<div key={c.id} style={{ ...S.card, minWidth: "230px", maxWidth: "230px", flexShrink: 0, cursor: "default" }}>
-<img src={optimizeImg(imgCombo, "m")} alt={c.nombre} style={S.cardImg} loading="lazy" decoding="async" onError={e => { e.target.src = "https://placehold.co/300x300?text=Combo"; }} />
-<div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: "6px", flex: 1 }}>
-<strong style={{ fontSize: "14px" }}>{c.nombre}</strong>
-<div style={{ fontSize: "12px", color: "#9a9a9a", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{comboItems.map(p => getProductName(p)).join(" + ")}</div>
-<div style={{ marginTop: "auto" }}>
-{precioOriginal > 0 && <div style={{ fontSize: "12px", color: "#8a8a8a", textDecoration: "line-through" }}>{formatPrice(precioOriginal)}</div>}
-<div style={{ fontSize: "18px", fontWeight: "800", color: "#d4af37" }}>{formatPrice(c.precioCombo)}</div>
-{ahorroCombo > 0 && <div style={{ fontSize: "12px", color: "#9ddb9d", fontWeight: "700" }}>Ahorrás {formatPrice(ahorroCombo)}</div>}
-</div>
-<button style={{ ...S.btn, marginTop: "8px" }} onClick={() => addComboToCart(c)}>Agregar combo al carrito</button>
-</div>
-</div>
-);
-})}
 </div>
 </div>
 )}
@@ -6266,6 +6468,8 @@ return (
 <img src={optimizeImg(getProductImage(item), "t")} alt={getProductName(item)} loading="lazy" decoding="async" style={{ width: "60px", height: "60px", objectFit: "contain", background: "#fff", borderRadius: "6px" }} />
 <div style={{ flex: 1 }}>
 <div style={{ fontWeight: "bold", fontSize: "14px" }}>{getProductName(item)}</div>
+{item.isCombo && Array.isArray(item.comboItems) && item.comboItems.length > 0 && <div style={{ fontSize: "11.5px", color: "#9a9a9a", lineHeight: 1.35 }}>{item.comboItems.map(x => x.nombre).join(" + ")}</div>}
+{item.isCombo && item.envioGratis && <div style={{ fontSize: "11.5px", color: "#9ddb9d", fontWeight: 700 }}>🚚 Envío gratis</div>}
 <div style={{ color: "#d4af37", display: "flex", gap: "8px", alignItems: "baseline", flexWrap: "wrap" }}>{cyberAplica(item) ? precioCyberJSX(item, getProductPrice(item)) : formatPrice(getProductPrice(item))}</div>
 <div style={S.qtyStepperRow}>
 <button onClick={() => updateCartQty(item.id, -1)} style={S.qtyBtn} aria-label="Restar">-</button>
