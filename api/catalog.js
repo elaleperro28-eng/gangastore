@@ -1,4 +1,4 @@
-=// Copia del catalogo servida desde la red de Vercel (cacheada). La pagina la
+// Copia del catalogo servida desde la red de Vercel (cacheada). La pagina la
 // pide en paralelo con la descarga del codigo y asi los primeros perfumes
 // aparecen sin esperar a que cargue e inicie Firestore en el navegador.
 // Cuando Firestore conecta, la pagina se actualiza en vivo como siempre.
