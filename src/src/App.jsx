@@ -850,6 +850,7 @@ let cancelado = false;
 let unsubVer = null;
 let unsubLive = null;
 let timer = null;
+let timerVer = null;
 let tAdmin = null;
 const qProd = query(collection(db, "productos"), orderBy("createdAt", "desc"));
 const filas = (snap) => snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -888,14 +889,22 @@ if (!cancelado) { console.error("CATALOG_FETCH_ERROR", e); if (timer) { clearInt
 }
 };
 cargar(null);
-unsubVer = onSnapshot(doc(db, "productos", "_site_catalog_version"), (snap) => {
-const d = snap.exists() ? snap.data() : null;
+// El aviso de version sale de /api/catalog?col=version (cacheado ~1 minuto): no cuesta lecturas por visitante.
+const revisarVersion = async () => {
+try {
+const r = await fetch("/api/catalog?col=version");
+if (!r.ok) return;
+const d = await r.json();
+if (cancelado) return;
 const v = d && d.v != null ? String(d.v) : "0";
 estado.ultima = v;
 if (estado.mostrada !== null && v !== estado.mostrada && estado.intentos < 3) { estado.intentos++; cargar(v); }
-}, () => {});
-timer = setInterval(() => cargar(estado.ultima), 600000);
-return () => { cancelado = true; if (timer) clearInterval(timer); if (unsubVer) unsubVer(); if (unsubLive) unsubLive(); };
+} catch (e) {}
+};
+revisarVersion();
+timerVer = setInterval(revisarVersion, 90000);
+timer = setInterval(() => cargar(estado.ultima), 900000);
+return () => { cancelado = true; if (timer) clearInterval(timer); if (timerVer) clearInterval(timerVer); if (unsubVer) unsubVer(); if (unsubLive) unsubLive(); };
 }, [isAdmin]);
 
 useEffect(() => {
@@ -1189,6 +1198,7 @@ URL.revokeObjectURL(url);
 // ordenada), asi que se escuchan directo por su id en vez de salir de
 // "products" (ver comentario junto a bannerConfig/catalogOrderConfig).
 useEffect(() => {
+const escucharEnVivo = () => {
 const unsubBanner = onSnapshot(doc(db, "productos", "_site_banner"), (snap) => {
 const bc = snap.exists() ? { id: snap.id, ...snap.data() } : null;
 setBannerConfig(bc);
@@ -1202,7 +1212,36 @@ const unsubPerfumeCombo = onSnapshot(doc(db, "productos", "_site_perfume_combo")
 setPerfumeComboConfig(snap.exists() ? { id: snap.id, ...snap.data() } : null);
 }, (e) => console.error("PERFUME_COMBO_LOAD_ERROR", e));
 return () => { unsubBanner(); unsubCatalogOrder(); unsubPerfumeCombo(); };
-}, []);
+};
+// Admin: en vivo (ve sus cambios al instante). Visitantes: copia cacheada de /api/catalog?col=config
+// (no cuesta lecturas de Firebase por visita); si falla, vuelve a escuchar en vivo.
+if (isAdmin) return escucharEnVivo();
+let cancelado = false;
+let timer = null;
+let desuscribir = null;
+const cargar = async () => {
+try {
+const r = await fetch("/api/catalog?col=config");
+if (!r.ok) throw new Error("config " + r.status);
+const j = await r.json();
+if (cancelado) return;
+const bc = j && j.banner ? hidratarFila(j.banner) : null;
+setBannerConfig(bc);
+setBannerLoaded(true);
+try { if (bc) localStorage.setItem("esencia_banner_cache", JSON.stringify(bc)); else localStorage.removeItem("esencia_banner_cache"); } catch (e) {}
+setCatalogOrderConfig(j && j.catalogOrder ? hidratarFila(j.catalogOrder) : null);
+setPerfumeComboConfig(j && j.perfumeCombo ? hidratarFila(j.perfumeCombo) : null);
+} catch (e) {
+if (cancelado) return;
+console.error("CONFIG_FETCH_ERROR", e);
+if (timer) { clearInterval(timer); timer = null; }
+if (!desuscribir) desuscribir = escucharEnVivo();
+}
+};
+cargar();
+timer = setInterval(cargar, 300000);
+return () => { cancelado = true; if (timer) clearInterval(timer); if (desuscribir) desuscribir(); };
+}, [isAdmin]);
 
 // Combos armados a mano (packs de productos con precio especial): publicos,
 // cualquiera los puede ver en el catalogo, solo el admin los crea/edita.
@@ -1317,23 +1356,17 @@ if (nombreQP) setOpinionForm(f => (f.nombre ? f : { ...f, nombre: nombreQP }));
 // Los puntos de fidelizacion de los clientes incluyen su nombre y WhatsApp (ver
 // handleCheckout), asi que igual que avisosStock solo se cargan con el admin
 // logueado, para no exponer datos de otros clientes al resto de las visitas.
-useEffect(() => {
-if (!isAdmin) { setCustomersWithPoints([]); return; }
-const q4 = query(collection(db, "puntosClientes"), where("puntos", ">=", 300));
-const unsub4 = onSnapshot(q4, (snap) => {
-setCustomersWithPoints(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.puntos || 0) - (a.puntos || 0)));
-}, (e) => console.error("PUNTOS_LIST_ERROR", e));
-return () => unsub4();
-}, [isAdmin]);
+// (La lista de clientes con 300+ puntos sale del mismo listener de abajo: asi no se lee dos veces la coleccion.)
 
 // Todos los clientes con nombre/telefono guardado (sin filtrar por puntos),
 // para poder mostrar esos datos junto a cualquier carrito abandonado.
 useEffect(() => {
-if (!isAdmin) { setCustomersByUid({}); return; }
+if (!isAdmin) { setCustomersByUid({}); setCustomersWithPoints([]); return; }
 const unsub5 = onSnapshot(collection(db, "puntosClientes"), (snap) => {
 const map = {};
 snap.docs.forEach(d => { map[d.id] = { id: d.id, ...d.data() }; });
 setCustomersByUid(map);
+setCustomersWithPoints(Object.values(map).filter(c => (Number(c.puntos) || 0) >= 300).sort((a, b) => (b.puntos || 0) - (a.puntos || 0)));
 }, (e) => console.error("CUSTOMERS_MAP_ERROR", e));
 return () => unsub5();
 }, [isAdmin]);
