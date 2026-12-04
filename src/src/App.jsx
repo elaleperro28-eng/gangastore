@@ -280,6 +280,61 @@ const CATALOG_ORDER_CATEGORIES = [
 { value: "etiqueta:mas_vendidos", label: "Mas vendidos" },
 ];
 
+// Portada de Navidad: visor de perfumes estilo "reels". Se desliza vertical para cambiar de perfume
+// y horizontal para ver todas las fotos (frente, costado, caja, en mano) de cada uno.
+function HeroFeedSlide({ it, near }) {
+  const rowRef = useRef(null);
+  const [k, setK] = useState(0);
+  const onRow = () => { const el = rowRef.current; if (el && el.clientWidth) setK(Math.round(el.scrollLeft / el.clientWidth)); };
+  const goPhoto = (d) => { const el = rowRef.current; if (!el) return; const n = Math.max(0, Math.min(it.imgs.length - 1, k + d)); el.scrollTo({ left: n * el.clientWidth, behavior: "smooth" }); };
+  const tilt = (e) => { const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5; const y = (e.clientY - r.top) / r.height - 0.5; e.currentTarget.style.setProperty("--ry", (x * 16) + "deg"); e.currentTarget.style.setProperty("--rx", (-y * 12) + "deg"); };
+  const untilt = (e) => { e.currentTarget.style.setProperty("--ry", "0deg"); e.currentTarget.style.setProperty("--rx", "0deg"); };
+  return (
+    <div className="gs-hf-slide">
+      <div className="gs-hf-photos" ref={rowRef} onScroll={onRow}>
+        {it.imgs.map((src, j) => (
+          <div className="gs-hf-ph" key={j} onMouseMove={tilt} onMouseLeave={untilt}>
+            <img src={src} alt={it.name + " - foto " + (j + 1)} loading={near ? "eager" : "lazy"} draggable="false" onError={e => { e.target.style.visibility = "hidden"; }} />
+          </div>
+        ))}
+      </div>
+      {it.imgs.length > 1 && (
+        <>
+          <div className="gs-hf-dots">{it.imgs.map((_, j) => <span key={j} className={j === k ? "on" : ""} />)}</div>
+          {k > 0 && <button type="button" className="gs-hf-arr l" aria-label="Foto anterior" onClick={() => goPhoto(-1)}>‹</button>}
+          {k < it.imgs.length - 1 && <button type="button" className="gs-hf-arr r" aria-label="Foto siguiente" onClick={() => goPhoto(1)}>›</button>}
+        </>
+      )}
+      <div className="gs-hf-info">
+        <div className="gs-hf-name">{it.name}</div>
+        <div className="gs-hf-price">{it.price}</div>
+        <button type="button" className="gs-hf-cta" onClick={it.onOpen}>Ver perfume</button>
+      </div>
+    </div>
+  );
+}
+function HeroFeed({ items }) {
+  const feedRef = useRef(null);
+  const [cur, setCur] = useState(0);
+  if (!items || items.length === 0) return <div className="gs-hf" aria-hidden="true"><div className="gs-hf-feed" /></div>;
+  const onScroll = () => { const el = feedRef.current; if (el && el.clientHeight) setCur(Math.round(el.scrollTop / el.clientHeight)); };
+  const go = (d) => { const el = feedRef.current; if (!el) return; const n = Math.max(0, Math.min(items.length - 1, cur + d)); el.scrollTo({ top: n * el.clientHeight, behavior: "smooth" }); };
+  return (
+    <div className="gs-hf">
+      <div className="gs-hf-feed" ref={feedRef} onScroll={onScroll}>
+        {items.map((it, i) => <HeroFeedSlide key={it.id} it={it} near={Math.abs(i - cur) <= 1} />)}
+      </div>
+      <div className="gs-hf-tag">🎄 En stock</div>
+      <div className="gs-hf-count">{cur + 1} / {items.length}</div>
+      <div className="gs-hf-vnav">
+        <button type="button" aria-label="Perfume anterior" disabled={cur === 0} onClick={() => go(-1)}>▲</button>
+        <button type="button" aria-label="Perfume siguiente" disabled={cur === items.length - 1} onClick={() => go(1)}>▼</button>
+      </div>
+      <div className="gs-hf-hint">↕ Deslizá para ver más perfumes · ↔ más fotos de cada uno</div>
+    </div>
+  );
+}
+
 export default function App() {
 const [page, setPage] = useState(() => {
 const path = window.location.pathname;
@@ -5185,6 +5240,18 @@ const bannerView = (navidadOn && cyberFase === "on")
   : bannerConfig;
 const bnNav = !!(bannerView && bannerView.estilo === "navidad");
 const bnFg = bnNav ? "#fff3d6" : "#0b0b0b";
+// Portada de Navidad: 5 perfumes (primero los mas vendidos) para la tira de productos del inicio.
+const heroItems = navidadOn ? (() => {
+  const base = dedupedProducts.filter(pp => !esGiftCard(pp) && !(pp.etiquetas || []).includes("cosmeticos") && getProductDisp(pp) === "stock" && getProductImage(pp));
+  const top = base.filter(pp => (pp.etiquetas || []).includes("mas_vendidos"));
+  return [...top, ...base.filter(pp => !top.includes(pp))].slice(0, 10).map(pp => ({
+    id: pp.id,
+    name: getProductName(pp),
+    imgs: [...new Set([getProductImage(pp), pp.foto2, pp.foto3, pp.fotoMano, pp.fotoCaja].filter(Boolean))].map(u => optimizeImg(u, "m")),
+    price: cyberAplica(pp) ? precioCyberJSX(pp, getProductPrice(pp)) : <span>{formatPrice(getProductPrice(pp))}</span>,
+    onOpen: () => setSelectedProduct(pp),
+  }));
+})() : [];
 
 return (
 <div style={S.body}>
@@ -5224,6 +5291,92 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <button key={k} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(k); }} style={{ flexShrink: 0, background: "transparent", color: "#e8ddc0", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
 ))}
 </div>
+{navidadOn ? (
+<div className="gs-hn" id="portadaNavidad">
+<style>{`
+.gs-hn{position:relative;overflow:hidden;background:radial-gradient(ellipse at 72% 38%, #7d1527 0%, #3d0b16 46%, #0b0b0b 100%);padding:40px 24px 40px;border-bottom:1px solid rgba(212,175,55,0.35);}
+.gs-hn-snow{position:absolute;inset:0;pointer-events:none;opacity:.55;background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(1.5px 1.5px at 90px 80px,#fff,transparent),radial-gradient(2px 2px at 150px 20px,#fff,transparent),radial-gradient(1.5px 1.5px at 60px 150px,#fff,transparent),radial-gradient(2.5px 2.5px at 180px 120px,#f5e3a1,transparent);background-size:200px 200px;animation:gsHnSnow 14s linear infinite;}
+@keyframes gsHnSnow{to{background-position:0 200px;}}
+@media (prefers-reduced-motion:reduce){.gs-hn-snow{animation:none;}}
+.gs-hn-in{position:relative;z-index:2;max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:30px;flex-wrap:wrap;}
+.gs-hn-text{flex:1 1 470px;text-align:left;}
+.gs-hn-eyebrow{font-family:'Inter',sans-serif;font-size:13px;letter-spacing:4px;text-transform:uppercase;color:#d4af37;font-weight:700;margin:0 0 14px;}
+.gs-hn-kicker{display:inline-block;background:rgba(212,175,55,0.14);border:1px solid #d4af37;color:#f5e3a1;border-radius:24px;padding:7px 16px;font-size:13px;font-weight:800;letter-spacing:1px;margin-bottom:16px;}
+.gs-hn-title{font-family:'Playfair Display',serif;font-size:clamp(30px,3.6vw,48px);font-weight:800;line-height:1.1;color:#fff;text-transform:uppercase;margin:0 0 18px;text-shadow:0 4px 24px rgba(0,0,0,.5);}
+.gs-hn-title span{color:#d4af37;}
+.gs-hn-promo{display:inline-block;background:linear-gradient(135deg,#d4af37,#a8842c);color:#1a1205;border-radius:12px;padding:12px 20px;font-weight:900;font-size:clamp(15px,2vw,20px);letter-spacing:.5px;text-transform:uppercase;box-shadow:0 8px 26px rgba(0,0,0,.4);}
+.gs-hn-sub{color:#f1e6c8;font-size:15px;margin:14px 0 0;line-height:1.55;}
+.gs-hn-btns{display:flex;gap:14px;flex-wrap:wrap;margin-top:24px;}
+.gs-hn-trust{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:20px;color:#e8ddc0;font-size:13px;font-weight:600;}
+.gs-hn-pay-title{margin:20px 0 10px;color:#f5e3a1;font-weight:800;font-size:15px;letter-spacing:1.5px;text-transform:uppercase;}
+.gs-hn-pay{display:flex;flex-wrap:wrap;gap:12px;}
+.gs-hn-pay-card{flex:1 1 170px;background:rgba(255,255,255,0.08);border:1.5px solid #d4af37;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;box-shadow:0 8px 22px rgba(0,0,0,.28);}
+.gs-hn-pay-card b{font-size:18px;color:#fff;font-weight:800;line-height:1.2;}
+.gs-hn-pay-card small{font-size:12.5px;color:#e8ddc0;line-height:1.35;}
+.gs-hf{position:relative;flex:0 0 340px;width:340px;max-width:100%;}
+.gs-hf-feed{height:560px;overflow-y:auto;scroll-snap-type:y mandatory;border-radius:24px;border:2px solid #d4af37;box-shadow:0 24px 64px rgba(0,0,0,.6);background:#111;scrollbar-width:none;overscroll-behavior-y:auto;}
+.gs-hf-feed::-webkit-scrollbar{display:none;}
+.gs-hf-slide{position:relative;height:560px;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;}
+.gs-hf-photos{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;}
+.gs-hf-photos::-webkit-scrollbar{display:none;}
+.gs-hf-ph{flex:0 0 100%;height:100%;scroll-snap-align:center;overflow:hidden;background:#1b1b1b;}
+.gs-hf-ph img{width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none;transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(1.07);transition:transform .18s ease-out;}
+.gs-hf-dots{position:absolute;top:14px;left:0;right:0;display:flex;gap:6px;justify-content:center;pointer-events:none;}
+.gs-hf-dots span{width:22px;height:4px;border-radius:2px;background:rgba(255,255,255,.4);}
+.gs-hf-dots span.on{background:#d4af37;}
+.gs-hf-arr{position:absolute;top:44%;width:38px;height:38px;border-radius:50%;border:1px solid #d4af37;background:rgba(0,0,0,.55);color:#f5e3a1;font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 3px;}
+.gs-hf-arr.l{left:10px;} .gs-hf-arr.r{right:10px;}
+.gs-hf-info{position:absolute;left:0;right:0;bottom:0;padding:70px 16px 16px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.88) 60%);color:#fff;display:flex;flex-direction:column;gap:6px;}
+.gs-hf-name{font-weight:800;font-size:16px;line-height:1.25;text-transform:uppercase;letter-spacing:.3px;}
+.gs-hf-price{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:19px;font-weight:800;color:#f5d36b;}
+.gs-hf-cta{align-self:flex-start;margin-top:4px;background:linear-gradient(135deg,#d4af37,#a8842c);color:#1a1205;border:none;border-radius:22px;padding:11px 22px;font-weight:900;font-size:14px;cursor:pointer;letter-spacing:.5px;}
+.gs-hf-tag{position:absolute;top:30px;left:14px;background:rgba(0,0,0,.6);border:1px solid #d4af37;color:#f5e3a1;border-radius:14px;padding:4px 10px;font-size:11.5px;font-weight:800;pointer-events:none;}
+.gs-hf-count{position:absolute;top:30px;right:14px;background:rgba(0,0,0,.6);color:#f5e3a1;border-radius:14px;padding:4px 10px;font-size:11.5px;font-weight:800;pointer-events:none;}
+.gs-hf-vnav{position:absolute;right:12px;bottom:72px;display:flex;flex-direction:row;gap:10px;}
+.gs-hf-vnav button{width:36px;height:36px;border-radius:50%;border:1px solid #d4af37;background:rgba(0,0,0,.6);color:#f5e3a1;font-size:13px;cursor:pointer;}
+.gs-hf-vnav button:disabled{opacity:.3;cursor:default;}
+.gs-hf-hint{text-align:center;color:#e8ddc0;font-size:12.5px;margin-top:10px;font-weight:600;}
+@media (max-width:700px){
+.gs-hn{padding:22px 16px 26px;}
+.gs-hn-in{flex-direction:column;align-items:stretch;gap:12px;flex-wrap:nowrap;}
+.gs-hn-text{display:contents;}
+.gs-hn-eyebrow,.gs-hn-title,.gs-hn-sub{order:1;text-align:center;margin:0;}
+.gs-hn-eyebrow{font-size:11px;letter-spacing:3px;}
+.gs-hn-kicker{order:1;align-self:center;margin:0;}
+.gs-hn-sub{font-size:13.5px;margin:0;}
+.gs-hf{order:2;flex:0 0 auto;width:100%;max-width:360px;margin:4px auto 0;}
+.gs-hf-feed,.gs-hf-slide{height:470px;}
+.gs-hn-pay-title{order:3;text-align:center;margin:10px 0 0;}
+.gs-hn-pay{order:3;gap:8px;}
+.gs-hn-pay-card{flex:1 1 100%;flex-direction:row;align-items:center;gap:10px;padding:10px 14px;}
+.gs-hn-pay-card b{font-size:16px;white-space:nowrap;}
+.gs-hn-btns{order:4;flex-direction:column;align-items:stretch;margin-top:8px;}
+.gs-hn-trust{order:5;justify-content:center;font-size:12px;margin-top:6px;}
+}
+`}</style>
+<div className="gs-hn-snow" aria-hidden="true"></div>
+<div className="gs-hn-in">
+<div className="gs-hn-text">
+<h1 className="gs-hn-eyebrow">Perfumería en Bahía Blanca</h1>
+<div className="gs-hn-kicker">🎄 NAVIDAD EN ESENCIA</div>
+<div className="gs-hn-title">{cyberOn ? <>{CYBER.pct}% OFF en todo<br /><span>{CYBER.pct3}% llevando {CYBER.min3} perfumes</span></> : <>Neceser de regalo<br /><span>desde $150.000</span></>}</div>
+<p className="gs-hn-sub">{cyberOn ? "Descuento ya aplicado en los precios, hasta el lunes 7/12 a las 23:59. " : "Gift Cards y combos para regalar. "}{navidadEnvioOk ? "Último pedido con envío a todo el país: lunes 21/12." : "Regalá una Gift Card de último momento."}</p>
+<div className="gs-hn-pay-title">Pagá como quieras</div>
+<div className="gs-hn-pay">
+<div className="gs-hn-pay-card"><b>💳 Tarjetas</b><small>Crédito y débito</small></div>
+<div className="gs-hn-pay-card"><b>🧾 Cuotas con Nave</b><small>Tarjeta, QR o en cuotas · Banco Galicia</small></div>
+<div className="gs-hn-pay-card"><b>🟦 Mercado Pago</b><small>Tarjeta, dinero en cuenta y cuotas</small></div>
+</div>
+<div className="gs-hn-btns">
+<button className="gs-hero-btn-primary" style={S.heroBtnPrimary} onClick={() => document.getElementById("regalosNavidad")?.scrollIntoView({ behavior: "smooth" })}>Comprá tu regalo</button>
+<button className="gs-hero-btn-secondary" style={S.heroBtnSecondary} onClick={() => { setQuizStep(0); setQuizAnswers({ genero: "", ocasion: "", aroma: "", tipo: "" }); setShowQuiz(true); }}>🧭 Elegí según tu personalidad</button>
+</div>
+<div className="gs-hn-trust"><span>✔ 100% Originales</span><span>🚚 Envío gratis en Bahía Blanca</span><span>📦 Envíos a todo el país</span>{avgRating && <span>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"}</span>}</div>
+</div>
+<HeroFeed items={heroItems} />
+</div>
+</div>
+) : (
 <div style={S.heroWrap} className="gs-hero">
 <style>{`
 .gs-hero-video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;z-index:0;}
@@ -5279,6 +5432,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </div>
 <div className="gs-hero-scroll" style={S.heroScrollCue}>↓</div>
 </div>
+)}
 {navidadOn && !productsLoading && (
 <div style={{ ...S.section, paddingTop: "18px", paddingBottom: "6px", scrollMarginTop: "130px" }} id="regalosNavidad">
 <div style={{ background: "linear-gradient(135deg, #2a0a10, #4a1220 55%, #2a0a10)", border: "1px solid #d4af37", borderRadius: "16px", padding: "22px 16px", textAlign: "center" }}>
