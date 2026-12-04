@@ -3366,10 +3366,14 @@ return null;
 const getDecantPrice5 = (p) => (p.precioDecant5 !== undefined && p.precioDecant5 !== null && p.precioDecant5 !== "" ? Number(p.precioDecant5) : null);
 const getDecantPrice10 = (p) => (p.precioDecant10 !== undefined && p.precioDecant10 !== null && p.precioDecant10 !== "" ? Number(p.precioDecant10) : null);
 const hasDecant = (p) => !!(getDecantPrice5(p) || getDecantPrice10(p));
+// La insignia "Mas vendido" se muestra solo en los 12 primeros con esa etiqueta (en stock), para que
+// siga destacando: si la tienen casi todos, deja de significar algo.
+const MAS_VENDIDO_MAX = 12;
+const masVendidoTopIds = new Set(products.filter(p => (p.etiquetas || []).includes("mas_vendidos") && (p.disponibilidad || "stock") === "stock").slice(0, MAS_VENDIDO_MAX).map(p => p.id));
 const getUrgencyMsg = (p) => {
 const sb = (p.stockBajo !== undefined && p.stockBajo !== null && p.stockBajo !== "") ? Number(p.stockBajo) : null;
-if (sb !== null && !isNaN(sb) && sb > 0 && sb <= 5) return `Quedan ${sb} unidades`;
-if ((p.etiquetas || []).includes("mas_vendidos")) return "Mas vendido";
+if (sb !== null && !isNaN(sb) && sb > 0 && sb <= 5) return sb === 1 ? "¡Última unidad!" : `Quedan ${sb} unidades`;
+if (masVendidoTopIds.has(p.id)) return "Mas vendido";
 if (getProductDisp(p) === "pedido") return "Alta demanda";
 return null;
 };
@@ -5798,6 +5802,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 <div className={navidadOn ? "gs-xm" : undefined} style={{ ...S.section, paddingTop: "12px", scrollMarginTop: "130px", position: navidadOn ? "relative" : undefined }} id="productsSection">
 {navidadOn && <><div className="gs-xm-bauble" style={{ right: "6%" }} aria-hidden="true" /><div className="gs-xm-bauble b2" style={{ right: "11%", height: "46px", animationDelay: "-1.4s" }} aria-hidden="true" /></>}
 <div style={{ ...S.sectionTitle, fontSize: "18px", marginBottom: "8px", paddingBottom: "4px" }}>{navidadOn ? "🎄 Productos Disponibles ✨" : "Productos Disponibles"}</div>
+{avgRating && <div style={{ textAlign: "center", color: "#6b5a3a", fontSize: "13px", fontWeight: 700, margin: "-2px 0 10px" }}>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"} de clientes · 100% originales</div>}
 <div className="gs-catbar" style={{ ...S.filterBar, gap: "14px" }}>
 <button style={S.filterBtnCategory(filter === "todos")} onClick={() => setFilter("todos")}>Todos</button>
 <button style={S.filterBtnCategory(filter === "perfumes")} onClick={() => setFilter("perfumes")}>Perfumes</button>
@@ -5948,7 +5953,6 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 : <span style={S.badgePedido}>Por Pedido · {getProductDias(product)} dias hab.</span>
 }
 {getUrgencyMsg(product) && <span style={S.urgencyBadge}>{getUrgencyMsg(product)}</span>}
-{avgRating && <span className="gs-c-rate" style={S.ratingBadge}>★ {avgRating} ({reviewCount})</span>}
 </div>
 {getProductDisp(product) === "agotado"
 ? <button className="add-cart-btn" style={{ ...S.btnOutline, width: "100%", marginTop: "auto", padding: "10px" }} onClick={e => { e.preventDefault(); e.stopPropagation(); setSelectedProduct(product); }}>🔔 Avisarme</button>
@@ -6175,7 +6179,7 @@ return pdpPhotos.length > 1 && (
 </div>
 <div className="gs-pdp-info">
 <h2 className="gs-pdp-name">{getProductName(selectedProduct)}</h2>
-{avgRating && <div style={{ ...S.ratingBadge, marginBottom: "10px" }}>★ {avgRating} de 5 · {reviewCount} {reviewCount === 1 ? "opinion" : "opiniones"}</div>}
+{avgRating && <div style={{ ...S.ratingBadge, marginBottom: "10px" }}>★ {avgRating} de 5 · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"} de clientes de Esencia</div>}
 <div className="gs-pdp-price">
 {cyberAplica(selectedProduct) ? (<span style={{ display: "inline-flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap" }}>{precioCyberJSX(selectedProduct, getProductPrice(selectedProduct), "18px")}</span>) : (<>
 {getDiscountPercent(selectedProduct) && <span style={{ ...S.originalPrice, fontSize: "18px" }}>{formatPrice(getProductOriginalPrice(selectedProduct))}</span>}
