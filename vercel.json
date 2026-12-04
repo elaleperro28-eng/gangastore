@@ -13,6 +13,10 @@
       "destination": "/api/blog-og?slug=:slug"
     },
     {
+      "source": "/blog",
+      "destination": "/api/og?blog=1"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     },
