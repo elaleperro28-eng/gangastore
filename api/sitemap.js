@@ -167,6 +167,7 @@ export default async function handler(req, res) {
                   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
                   urlEntry(SITE_URL + "/", today, "daily", "1.0") + "\n" +
                   landingItems + "\n" +
+                  urlEntry(SITE_URL + "/blog", today, "weekly", "0.7") + "\n" +
                   productItems + "\n" +
                   (blogItems ? blogItems + "\n" : "") +
                   "</urlset>\n";
