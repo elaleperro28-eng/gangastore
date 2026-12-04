@@ -174,6 +174,8 @@ const ajustePlan = (lista, pct, paso) => {
 };
 // Compras desde este monto en productos: neceser de regalo (el envio gratis queda solo para Bahia Blanca).
 const NECESER_THRESHOLD = 150000;
+// Envio gratis a TODO el pais desde este total (ya con descuentos). En Bahia Blanca es gratis siempre.
+const ENVIO_GRATIS_PAIS = 350000;
 const DECANT_COMBO_MIN = 3;
 const DECANT_COMBO_DISCOUNT_PCT = 0.05;
 // Integracion con Nave (Banco Galicia) probada en Sandbox y en Produccion:
@@ -331,6 +333,27 @@ function HeroFeed({ items }) {
         <button type="button" aria-label="Perfume siguiente" disabled={cur === items.length - 1} onClick={() => go(1)}>▼</button>
       </div>
       <div className="gs-hf-hint">↕ Deslizá para ver más perfumes · ↔ más fotos de cada uno</div>
+    </div>
+  );
+}
+
+// Cuenta regresiva grande de la portada (solo compu). Tiene su propio reloj de 1 segundo.
+function HeroCountdown({ target, label }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const diff = (Number(target) || 0) - now;
+  if (!(diff > 0)) return null;
+  const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), sec = Math.floor((diff % 60000) / 1000);
+  const p2 = (n) => String(n).padStart(2, "0");
+  return (
+    <div className="gs-hn-cd" role="timer" aria-label={label}>
+      <div className="gs-hn-cd-l">{label}</div>
+      <div className="gs-hn-cd-b">
+        <div><b>{d}</b><small>Días</small></div>
+        <div><b>{p2(h)}</b><small>Horas</small></div>
+        <div><b>{p2(m)}</b><small>Min</small></div>
+        <div><b>{p2(sec)}</b><small>Seg</small></div>
+      </div>
     </div>
   );
 }
@@ -2823,6 +2846,10 @@ const finalTotal = Math.max(totalCart - discountFromPoints - decantComboDiscount
 // El neceser de regalo se mide sobre el total FINAL que ve el cliente (ya con descuentos).
 const neceserRemaining = Math.max(NECESER_THRESHOLD - finalTotal, 0);
 const neceserReached = neceserRemaining <= 0 && finalTotal > 0;
+// Envio gratis a todo el pais: por total final o porque el carrito lleva un combo con envio gratis.
+const envioGratisCombo = cart.some(i => i.isCombo && i.envioGratis);
+const envioRemaining = Math.max(ENVIO_GRATIS_PAIS - finalTotal, 0);
+const envioReached = (envioRemaining <= 0 && finalTotal > 0) || envioGratisCombo;
 
 const handleAccountAuth = async () => {
 setAccountError("");
@@ -3121,6 +3148,7 @@ setReferralPendingIds(referralPendingIds.slice(1));
 const totalAEnviar = Math.max(totalCartUsed - usedDiscount, 0);
 msg += " - Total: " + formatPrice(totalAEnviar);
 if (totalAEnviar >= NECESER_THRESHOLD) msg += " - 🎁 Corresponde neceser de regalo (el total del pedido llega a " + formatPrice(NECESER_THRESHOLD) + ")";
+if (totalAEnviar >= ENVIO_GRATIS_PAIS || cartUsed.some(i => i.isCombo && i.envioGratis)) msg += " - 🚚 Corresponde envío gratis a todo el país";
 // Registro del pedido para el panel de administracion. No confirma que la
 // transferencia o el efectivo se hayan cobrado de verdad (eso lo coordina el
 // negocio por WhatsApp); solo deja constancia de que el pedido se mando.
@@ -3410,8 +3438,8 @@ const SkeletonCard = () => (
 
 const assistantFaqs = [
 { q: "Como comprar", a: "Elegi el producto que te guste, toca 'Agregar al Carrito' y despues 'Pedir por WhatsApp' para confirmar el pedido. Asi de facil!" },
-{ q: "Envios", a: "Hacemos envio gratis dentro de Bahia Blanca. Tambien enviamos a todo el pais, coordinando el costo por WhatsApp. En compras desde $150.000 en productos te llevas un neceser de regalo." },
-{ q: "Formas de pago", a: "Coordinamos la forma de pago (efectivo, transferencia, etc.) directamente por WhatsApp para confirmarte todas las opciones disponibles." },
+{ q: "Envios", a: "Hacemos envio gratis dentro de Bahia Blanca. Enviamos a todo el pais: el envio es gratis en compras desde $350.000 (con el descuento ya aplicado); por debajo de ese monto coordinamos el costo por WhatsApp. En compras desde $150.000 en productos te llevas un neceser de regalo." },
+{ q: "Formas de pago", a: "Aceptamos tarjeta de debito y de credito (con tarjeta de credito podes pagar en cuotas; el interes lo calcula tu banco), Mercado Pago y Nave. Tambien coordinamos efectivo o transferencia por WhatsApp." },
 { q: "Stock y por pedido", a: "Los productos 'En Stock' se entregan de inmediato. Los que dicen 'Por Pedido' muestran en su tarjeta cuantos dias habiles tardan en llegar." },
 { q: "No encuentro lo que busco", a: "No hay problema! Si no encontras la fragancia que buscas, escribinos por WhatsApp contandonos que necesitas y te ayudamos a conseguirla o pedirla especialmente para vos." },
 { q: "Programa de Referidos", a: "Invita a un amigo: compartile tu codigo desde Mi Cuenta y cuando lo use en su pedido, ambos reciben $1.000 de descuento." },
@@ -4192,6 +4220,9 @@ return (
 )}
 {p.neceserRegalo && (
 <div style={{ marginTop: "10px", background: "#2a2210", border: "1px solid #d4af37", borderRadius: "8px", padding: "10px 12px", fontSize: "13px", color: "#d4af37", fontWeight: 700 }}>🎁 Incluir neceser de regalo (compra desde {formatPrice(NECESER_THRESHOLD)})</div>
+)}
+{(Number(p.total) || 0) >= ENVIO_GRATIS_PAIS && (
+<div style={{ marginTop: "10px", background: "#10241a", border: "1px solid #7ea87a", borderRadius: "8px", padding: "10px 12px", fontSize: "13px", color: "#9ddb9d", fontWeight: 700 }}>🚚 Envío gratis a todo el país (compra desde {formatPrice(ENVIO_GRATIS_PAIS)})</div>
 )}
 {p.esRegalo && (
 <div style={{ marginTop: "10px", background: "#0f0f0f", border: "1px solid #2b2b2b", borderRadius: "8px", padding: "10px 12px", fontSize: "13px" }}>
@@ -5521,6 +5552,13 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 .gs-hn-trust{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:20px;color:#e8ddc0;font-size:13px;font-weight:600;}
 .gs-hn-pay-title{margin:20px 0 10px;color:#f5e3a1;font-weight:800;font-size:15px;letter-spacing:1.5px;text-transform:uppercase;}
 .gs-hn-pay{display:flex;flex-wrap:wrap;gap:12px;}
+.gs-hn-pay-note{margin-top:10px;color:#e8ddc0;font-size:13px;line-height:1.4;}
+.gs-hn-cd{margin:0 0 18px;}
+.gs-hn-cd-l{color:#f5e3a1;font-size:13px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:8px;}
+.gs-hn-cd-b{display:flex;gap:10px;}
+.gs-hn-cd-b > div{min-width:76px;text-align:center;background:rgba(0,0,0,.45);border:1.5px solid #d4af37;border-radius:12px;padding:10px 8px 8px;box-shadow:0 8px 22px rgba(0,0,0,.28);}
+.gs-hn-cd-b b{display:block;font-family:'Playfair Display',serif;font-size:34px;line-height:1;color:#fff;font-variant-numeric:tabular-nums;}
+.gs-hn-cd-b small{display:block;margin-top:5px;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#d4af37;font-weight:700;}
 .gs-hn-pay-card{flex:1 1 170px;background:rgba(255,255,255,0.08);border:1.5px solid #d4af37;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;box-shadow:0 8px 22px rgba(0,0,0,.28);}
 .gs-hn-pay-card b{font-size:18px;color:#fff;font-weight:800;line-height:1.2;}
 .gs-hn-pay-card small{font-size:12.5px;color:#e8ddc0;line-height:1.35;}
@@ -5584,6 +5622,8 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 .gs-hf{display:none !important;}
 #regalosNavidad{display:none !important;}
 .gs-xm-lights-a{display:none !important;}
+.gs-hn-cd{display:none !important;}
+.gs-hn-pay-note{order:3;text-align:center;font-size:11.5px;margin:0;}
 .gs-hn-btns{order:4;flex-direction:column;align-items:stretch;margin-top:8px;}
 .gs-hn-trust{order:5;justify-content:center;font-size:12px;margin-top:6px;}
 }
@@ -5594,18 +5634,20 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <h1 className="gs-hn-eyebrow">Perfumería en Bahía Blanca</h1>
 <div className="gs-hn-kicker">🎄 NAVIDAD EN ESENCIA</div>
 <div className="gs-hn-title">{cyberOn ? <>{CYBER.pct}% OFF en todo<br /><span>{CYBER.pct3}% llevando {CYBER.min3} perfumes</span></> : <>Neceser de regalo<br /><span>desde $150.000</span></>}</div>
+<HeroCountdown target={cyberOn ? CYBER.fin : (navidadEnvioOk ? NAVIDAD.ultimoPedido : 0)} label={cyberOn ? "⚡ Black Friday termina en" : "🎄 Último pedido con envío al país en"} />
 <p className="gs-hn-sub">{cyberOn ? "Descuento ya aplicado en los precios, hasta el lunes 7/12 a las 23:59. " : "Gift Cards y combos para regalar. "}{navidadEnvioOk ? "Último pedido con envío a todo el país: lunes 21/12." : "Regalá una Gift Card de último momento."}</p>
 <div className="gs-hn-pay-title">Pagá como quieras</div>
 <div className="gs-hn-pay">
-<div className="gs-hn-pay-card"><b>💳 Tarjetas</b><small>Crédito y débito</small></div>
+<div className="gs-hn-pay-card"><b>💳 Tarjetas</b><small>Débito y crédito en cuotas</small></div>
 <div className="gs-hn-pay-card"><b>🧾 Cuotas con Nave</b><small>Tarjeta, QR o en cuotas · Banco Galicia</small></div>
 <div className="gs-hn-pay-card"><b>🟦 Mercado Pago</b><small>Tarjeta, dinero en cuenta y cuotas</small></div>
 </div>
+<div className="gs-hn-pay-note">💳 Con tarjeta de crédito podés pagar en cuotas · el interés lo calcula tu banco</div>
 <div className="gs-hn-btns">
 <button className="gs-hero-btn-primary" style={S.heroBtnPrimary} onClick={irARegalos}>Comprá tu regalo</button>
 <button className="gs-hero-btn-secondary" style={S.heroBtnSecondary} onClick={() => { setQuizStep(0); setQuizAnswers({ genero: "", ocasion: "", aroma: "", tipo: "" }); setShowQuiz(true); }}>🧭 Elegí según tu personalidad</button>
 </div>
-<div className="gs-hn-trust"><span>✔ 100% Originales</span><span>🚚 Envío gratis en Bahía Blanca</span><span>📦 Envíos a todo el país</span>{avgRating && <span>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"}</span>}</div>
+<div className="gs-hn-trust"><span>✔ 100% Originales</span><span>🚚 Envío gratis en Bahía Blanca</span><span>📦 Envío gratis al país desde $350.000</span>{avgRating && <span>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"}</span>}</div>
 </div>
 <HeroFeed items={heroItems} />
 </div>
@@ -5653,9 +5695,9 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 {navidadOn && <span style={{ ...S.heroTrustBadge, background: "rgba(138,26,43,0.45)", border: "1px solid #d4af37", color: "#fff3d6", fontWeight: 800 }}>{navidadEnvioOk ? "🎄 Navidad: último pedido con envío al país el lunes 21/12" : "🎄 Navidad: regalá una Gift Card"}</span>}
 <span style={S.heroTrustBadge}>✔ 100% Originales</span>
 <span style={S.heroTrustBadge}>🚚 Envío gratis en Bahía Blanca</span>
-<span style={S.heroTrustBadge}>📦 Envíos a todo el país</span>
+<span style={S.heroTrustBadge}>📦 Envío gratis al país desde $350.000</span>
 <span style={S.heroTrustBadge}>🎁 Neceser de regalo desde $150.000</span>
-<span style={S.heroTrustBadge}>💳 Tarjetas de crédito y débito</span>
+<span style={S.heroTrustBadge}>💳 Débito y crédito en cuotas (interés según tu banco)</span>
 {avgRating && <span style={S.heroTrustBadge}>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"}</span>}
 </div>
 <div style={S.heroBtnRow} className="gs-hero-btn-row">
@@ -5685,7 +5727,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <button key={k} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(k); }} style={{ background: "transparent", color: "#e8ddc0", border: "1px solid rgba(212,175,55,0.6)", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>{l}</button>
 ))}
 </div>
-<div style={{ color: "#e8ddc0", fontSize: "12.5px", marginTop: "14px", lineHeight: 1.5 }}>🚚 Envío gratis en Bahía Blanca · 🎁 Neceser de regalo desde $150.000{navidadEnvioOk ? " · 📦 Último pedido con envío a todo el país: lunes 21/12" : ""}</div>
+<div style={{ color: "#e8ddc0", fontSize: "12.5px", marginTop: "14px", lineHeight: 1.5 }}>🚚 Envío gratis en Bahía Blanca · 📦 Envío gratis al país desde $350.000 · 🎁 Neceser de regalo desde $150.000{navidadEnvioOk ? " · 📦 Último pedido con envío a todo el país: lunes 21/12" : ""}</div>
 </div>
 </div>
 )}
@@ -6141,6 +6183,7 @@ return pdpPhotos.length > 1 && (
 {getDiscountPercent(selectedProduct) && <span style={S.discountBadge}>-{getDiscountPercent(selectedProduct)}%</span>}
 </>)}
 </div>
+<div style={{ fontSize: "13px", color: "#bdbdbd", lineHeight: 1.5, margin: "4px 0 10px" }}>💳 Débito o crédito en cuotas (el interés lo calcula tu banco)<br />📦 Envío gratis a todo el país desde {formatPrice(ENVIO_GRATIS_PAIS)}</div>
 {getProductDisp(selectedProduct) === "stock"
 ? <span style={S.badgeStock}><span style={S.badgeStockDot}></span>En Stock - Disponible ahora</span>
 : getProductDisp(selectedProduct) === "agotado"
@@ -6443,6 +6486,17 @@ return (
 </div>
 <div style={{ fontSize: "11px", color: "#8a8a8a", marginTop: "6px" }}>Neceser de regalo cuando el total de tu compra (ya con descuento) llega a {formatPrice(NECESER_THRESHOLD)}. En Bahia Blanca el envio es gratis siempre.</div>
 </div>
+<div style={{ background: "#1a1a1a", border: "1px solid #2b2b2b", borderRadius: "8px", padding: "12px 14px", marginBottom: "16px" }}>
+<div style={{ fontSize: "13px", color: envioReached ? "#7ea87a" : "#e8ddc0", marginBottom: "8px" }}>
+{envioReached
+? (envioGratisCombo && envioRemaining > 0 ? "🚚 ¡Listo! Tu combo incluye envío gratis a todo el país" : "🚚 ¡Listo! Envío gratis a todo el país en este pedido")
+: <>🚚 Te faltan <strong style={{ color: "#d4af37" }}>{formatPrice(envioRemaining)}</strong> para envío gratis a todo el país</>}
+</div>
+<div style={{ height: "6px", background: "#2b2b2b", borderRadius: "3px", overflow: "hidden" }}>
+<div style={{ height: "100%", width: (envioReached ? 100 : Math.min(100, (finalTotal / ENVIO_GRATIS_PAIS) * 100)) + "%", background: envioReached ? "#7ea87a" : "linear-gradient(135deg, #d4af37, #a8842c)", transition: "width .3s" }} />
+</div>
+<div style={{ fontSize: "11px", color: "#8a8a8a", marginTop: "6px" }}>Envío gratis a todo el país desde {formatPrice(ENVIO_GRATIS_PAIS)} (total ya con descuento). Por debajo de ese monto coordinamos el costo por WhatsApp.</div>
+</div>
 {!cyberOn && decantComboCount > 0 && decantComboCount < DECANT_COMBO_MIN && (
 <div style={{ background: "rgba(212,175,55,0.18)", border: "1px solid #d4af37", borderRadius: "8px", padding: "10px 14px", marginBottom: "16px", fontSize: "13px", color: "#fff3d6", fontWeight: "700" }}>
 🎁 Sumá {DECANT_COMBO_MIN - decantComboCount} decant{DECANT_COMBO_MIN - decantComboCount > 1 ? "s" : ""} distinto{DECANT_COMBO_MIN - decantComboCount > 1 ? "s" : ""} más y llevate {Math.round(DECANT_COMBO_DISCOUNT_PCT * 100)}% OFF en todos tus decants
@@ -6685,7 +6739,7 @@ return (
 <p style={S.footerText}>Perfumes originales de diseñador y arabes en Bahia Blanca, con envios a todo el pais. Mas de 300 fragancias seleccionadas.</p>
 <div style={S.footerTrustRow}>
 <span style={S.footerTrustBadge}>✔ 100% Original</span>
-<span style={S.footerTrustBadge}>🚚 Envios a todo el pais</span>
+<span style={S.footerTrustBadge}>🚚 Envío gratis al país desde $350.000</span>
 <span style={S.footerTrustBadge}>🔄 Cambios sin problema</span>
 </div>
 </div>
@@ -6716,9 +6770,9 @@ return (
 </div>
 <div>
 <div style={S.footerHeading}>Compras</div>
-<span style={S.footerLink}>Pago: coordinado por WhatsApp (efectivo, transferencia)</span>
+<span style={S.footerLink}>Pago: tarjeta de débito y crédito (cuotas, interés según tu banco), Mercado Pago, Nave; efectivo y transferencia por WhatsApp</span>
 <span style={S.footerLink}>Envio gratis dentro de Bahia Blanca</span>
-<span style={S.footerLink}>Envios a todo el pais a coordinar</span>
+<span style={S.footerLink}>Envío gratis a todo el país desde $350.000</span>
 </div>
 </div>
 <div style={S.footerBottom}>
