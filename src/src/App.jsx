@@ -335,6 +335,16 @@ function HeroFeed({ items }) {
   );
 }
 
+// Guirnalda de luces navidenas (solo decoracion, CSS puro).
+const GS_XM_COLORS = ["#ff4b4b", "#ffd24a", "#4bd36a", "#4aa8ff", "#ff7ad9"];
+function XmasLights() {
+  return (
+    <div className="gs-xm-lights" aria-hidden="true">
+      {Array.from({ length: 36 }).map((_, i) => <i key={i} style={{ "--c": GS_XM_COLORS[i % 5], animationDelay: ((i * 7) % 11) * 0.23 + "s" }} />)}
+    </div>
+  );
+}
+
 export default function App() {
 const [page, setPage] = useState(() => {
 const path = window.location.pathname;
@@ -5336,6 +5346,25 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 .gs-hf-vnav button{width:36px;height:36px;border-radius:50%;border:1px solid #d4af37;background:rgba(0,0,0,.6);color:#f5e3a1;font-size:13px;cursor:pointer;}
 .gs-hf-vnav button:disabled{opacity:.3;cursor:default;}
 .gs-hf-hint{text-align:center;color:#e8ddc0;font-size:12.5px;margin-top:10px;font-weight:600;}
+.gs-xm-lights{position:relative;display:flex;justify-content:space-between;align-items:flex-start;height:34px;padding:0 10px;overflow:hidden;max-width:1200px;margin:0 auto;}
+.gs-xm-lights::before{content:"";position:absolute;left:0;right:0;top:2px;height:2px;background:#2a2a2a;}
+.gs-xm-lights i{position:relative;flex:0 0 auto;width:10px;height:15px;margin-top:4px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:var(--c);box-shadow:0 0 10px 2px var(--c);animation:gsXmTw 2.6s ease-in-out infinite;}
+.gs-xm-lights i:nth-child(even){margin-top:11px;}
+.gs-xm-lights i::before{content:"";position:absolute;left:2px;top:-4px;width:6px;height:5px;background:#3a3a3a;border-radius:1px;}
+@keyframes gsXmTw{0%,100%{opacity:1;}50%{opacity:.4;box-shadow:0 0 3px 0 var(--c);}}
+@media (prefers-reduced-motion:reduce){.gs-xm-lights i{animation:none;}.gs-xm-bauble{animation:none !important;}}
+.gs-xm .product-card{position:relative;background:radial-gradient(circle at 9px 9px,rgba(255,255,255,.17) 1.5px,transparent 2.2px) 0 0/38px 38px,radial-gradient(circle at 28px 26px,rgba(245,227,161,.15) 1.2px,transparent 2px) 0 0/38px 38px,linear-gradient(180deg,#4d1322 0%,#2e0b15 100%) !important;border:1px solid rgba(212,175,55,.6) !important;box-shadow:0 6px 18px rgba(80,10,25,.25);}
+.gs-xm .product-card::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;z-index:0;pointer-events:none;background:repeating-linear-gradient(135deg,#c1121f 0 9px,#f7f0e0 9px 18px);}
+.gs-xm .product-card:hover{box-shadow:0 10px 26px rgba(120,15,35,.4);}
+.gs-xm .product-card::before{content:"";position:absolute;left:0;right:0;top:0;height:18px;z-index:0;pointer-events:none;background:linear-gradient(#fff,#fff) 0 0/100% 4px no-repeat,radial-gradient(circle at 12px 0,#fff 9px,transparent 10px) 0 0/26px 17px repeat-x,radial-gradient(circle at 5px 0,#fff 5px,transparent 6px) 9px 0/19px 12px repeat-x;filter:drop-shadow(0 1px 1px rgba(0,0,0,.28));}
+.gs-xm-bauble{position:absolute;top:0;width:30px;height:60px;transform-origin:50% 0;animation:gsXmSway 3.4s ease-in-out infinite;pointer-events:none;z-index:1;}
+.gs-xm-bauble::before{content:"";position:absolute;left:14px;top:0;width:2px;height:26px;background:#b9962e;}
+.gs-xm-bauble::after{content:"";position:absolute;left:0;top:25px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#ffd9d9 0,#e0334a 28%,#8a1a2b 100%);box-shadow:0 4px 8px rgba(0,0,0,.35);border-top:3px solid #d4af37;box-sizing:border-box;}
+.gs-xm-bauble.b2::after{background:radial-gradient(circle at 32% 30%,#fff3c4 0,#d4af37 30%,#8a6a14 100%);}
+@keyframes gsXmSway{0%,100%{transform:rotate(-5deg);}50%{transform:rotate(5deg);}}
+@media (max-width:700px){.gs-xm-bauble{display:none;}.gs-xm-lights i:nth-child(n+25){display:none;}.gs-xm-lights{justify-content:space-around;}}
+.gs-xm-band{background:linear-gradient(90deg,#5a0f1b,#8a1a2b,#5a0f1b);border-top:2px solid #d4af37;border-bottom:1px solid rgba(212,175,55,.4);color:#fff3d6;text-align:center;padding:18px 16px;font-family:'Playfair Display',serif;font-size:clamp(16px,2.4vw,22px);font-weight:700;letter-spacing:.5px;}
+.gs-xm-band small{display:block;font-family:'Inter',sans-serif;font-size:12.5px;font-weight:600;color:#f5e3a1;margin-top:4px;letter-spacing:.3px;}
 @media (max-width:700px){
 .gs-hn{padding:22px 16px 26px;}
 .gs-hn-in{flex-direction:column;align-items:stretch;gap:12px;flex-wrap:nowrap;}
@@ -5433,6 +5462,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div className="gs-hero-scroll" style={S.heroScrollCue}>↓</div>
 </div>
 )}
+{navidadOn && <XmasLights />}
 {navidadOn && !productsLoading && (
 <div style={{ ...S.section, paddingTop: "18px", paddingBottom: "6px", scrollMarginTop: "130px" }} id="regalosNavidad">
 <div style={{ background: "linear-gradient(135deg, #2a0a10, #4a1220 55%, #2a0a10)", border: "1px solid #d4af37", borderRadius: "16px", padding: "22px 16px", textAlign: "center" }}>
@@ -5454,8 +5484,10 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </div>
 </div>
 )}
-<div style={{ ...S.section, paddingTop: "12px", scrollMarginTop: "130px" }} id="productsSection">
-<div style={{ ...S.sectionTitle, fontSize: "18px", marginBottom: "8px", paddingBottom: "4px" }}>Productos Disponibles</div>
+{navidadOn && <XmasLights />}
+<div className={navidadOn ? "gs-xm" : undefined} style={{ ...S.section, paddingTop: "12px", scrollMarginTop: "130px", position: navidadOn ? "relative" : undefined }} id="productsSection">
+{navidadOn && <><div className="gs-xm-bauble" style={{ right: "6%" }} aria-hidden="true" /><div className="gs-xm-bauble b2" style={{ right: "11%", height: "46px", animationDelay: "-1.4s" }} aria-hidden="true" /></>}
+<div style={{ ...S.sectionTitle, fontSize: "18px", marginBottom: "8px", paddingBottom: "4px" }}>{navidadOn ? "🎄 Productos Disponibles ✨" : "Productos Disponibles"}</div>
 <div style={{ ...S.filterBar, gap: "14px" }}>
 <button style={S.filterBtnCategory(filter === "todos")} onClick={() => setFilter("todos")}>Todos</button>
 <button style={S.filterBtnCategory(filter === "perfumes")} onClick={() => setFilter("perfumes")}>Perfumes</button>
@@ -6400,6 +6432,9 @@ return (
 <a href="https://wa.me/2914261941" target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "9px 12px", fontSize: "13px", fontWeight: "700", borderRadius: "8px", background: "#25D366", color: "#fff", textDecoration: "none" }}>Hablar por WhatsApp</a>
 </div>
 </div>
+)}
+{navidadOn && (
+<div className="gs-xm-band">🎄 Felices Fiestas de parte de Esencia Perfumería 🎁{navidadEnvioOk && <small>Último pedido con envío a todo el país: lunes 21/12 · Envío gratis en Bahía Blanca</small>}</div>
 )}
 <footer style={S.footer}>
 <div style={S.footerInner}>
