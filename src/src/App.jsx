@@ -2747,8 +2747,8 @@ showToast((product.nombre || product.name || product.title || "Producto") + " ag
 try {
 const name = product.nombre || product.name || product.title || "Producto";
 const price = Number(product.precio) || 0;
-if (window.fbq) window.fbq("track", "AddToCart", { content_name: name, content_type: "product", value: price, currency: "ARS" });
-if (window.gtag) window.gtag("event", "add_to_cart", { currency: "ARS", value: price, items: [{ item_name: name, price }] });
+if (window.fbq) window.fbq("track", "AddToCart", { content_ids: [product.id], content_name: name, content_type: "product", value: price, currency: "ARS" });
+if (window.gtag) window.gtag("event", "add_to_cart", { currency: "ARS", value: price, items: [{ item_id: product.id, item_name: name, price }] });
 } catch (e) {}
 };
 
