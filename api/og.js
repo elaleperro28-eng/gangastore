@@ -180,6 +180,26 @@ res.status(502).send("No se pudo obtener index.html");
 return;
 }
 
+// /blog: titulo y descripcion propios (antes salia con los de la home).
+if (req.query && req.query.blog) {
+let h = baseHtml;
+const t = "Blog de perfumes: guías y consejos | Esencia Perfumería";
+const d = "Guías y consejos para elegir tu perfume árabe o de diseñador. Blog de Esencia Perfumería, Bahía Blanca.";
+const u = SITE_URL + "/blog";
+h = h.replace(/(<title>)[^<]*(<\/title>)/, "$1" + esc(t) + "$2");
+h = replaceAttr(h, /(<meta\s+name="description"\s+content=")[^"]*(")/, d);
+h = replaceAttr(h, /(<link\s+rel="canonical"\s+href=")[^"]*(")/, u);
+h = replaceAttr(h, /(<meta\s+property="og:title"\s+content=")[^"]*(")/, t);
+h = replaceAttr(h, /(<meta\s+property="og:description"\s+content=")[^"]*(")/, d);
+h = replaceAttr(h, /(<meta\s+property="og:url"\s+content=")[^"]*(")/, u);
+h = replaceAttr(h, /(<meta\s+name="twitter:title"\s+content=")[^"]*(")/, t);
+h = replaceAttr(h, /(<meta\s+name="twitter:description"\s+content=")[^"]*(")/, d);
+res.setHeader("Content-Type", "text/html; charset=utf-8");
+res.setHeader("Cache-Control", "public, max-age=300, s-maxage=900, stale-while-revalidate=86400");
+res.status(200).send(h);
+return;
+}
+
 const id = req.query.id;
 if (!id) {
 res.setHeader("Content-Type", "text/html; charset=utf-8");
