@@ -3369,7 +3369,6 @@ const hasDecant = (p) => !!(getDecantPrice5(p) || getDecantPrice10(p));
 // La insignia "Mas vendido" se muestra solo en los 12 primeros con esa etiqueta (en stock), para que
 // siga destacando: si la tienen casi todos, deja de significar algo.
 const MAS_VENDIDO_MAX = 12;
-const masVendidoTopIds = new Set(products.filter(p => (p.etiquetas || []).includes("mas_vendidos") && (p.disponibilidad || "stock") === "stock").slice(0, MAS_VENDIDO_MAX).map(p => p.id));
 const getUrgencyMsg = (p) => {
 const sb = (p.stockBajo !== undefined && p.stockBajo !== null && p.stockBajo !== "") ? Number(p.stockBajo) : null;
 if (sb !== null && !isNaN(sb) && sb > 0 && sb <= 5) return sb === 1 ? "¡Última unidad!" : `Quedan ${sb} unidades`;
@@ -3383,6 +3382,9 @@ if (getProductCategoria(p) === "perfume") return true;
 const name = getProductName(p).toLowerCase();
 return name.includes("perfum") || name.includes("edp") || name.includes("elixir") || name.includes("victoria secret") || name.includes("lattafa") || name.includes("bharara") || name.includes("phantom") || name.includes("givenchy") || name.includes("paco rabane") || name.includes("yara") || name.includes("club de nuit");
 };
+// Los "mas vendidos" que se destacan: perfumes en stock con la etiqueta (sin cosmeticos, Gift Cards ni los que
+// ya muestran "ultima unidad"), los primeros MAS_VENDIDO_MAX segun el orden de la tienda.
+const masVendidoTopIds = new Set(products.filter(p => (p.etiquetas || []).includes("mas_vendidos") && !(p.etiquetas || []).includes("cosmeticos") && !esGiftCard(p) && !/victoria/i.test(getProductName(p)) && getProductDisp(p) === "stock" && !(Number(p.stockBajo) > 0 && Number(p.stockBajo) <= 5)).slice(0, MAS_VENDIDO_MAX).map(p => p.id));
 const cartSuggestions = products.filter(p => isPerfume(p) && !esGiftCard(p) && !cart.some(c => c.id === p.id) && (recentlyViewed.includes(p.id) || (p.etiquetas || []).includes("mas_vendidos"))).sort((a, b) => (recentlyViewed.includes(b.id) ? 1 : 0) - (recentlyViewed.includes(a.id) ? 1 : 0)).slice(0, 3);
 // Productos parecidos para mostrar debajo de la ficha de un producto: primero
 // misma marca, despues mismo tipo/genero, despues misma categoria, sin repetir
@@ -3697,7 +3699,7 @@ alert(`Migracion terminada: ${migradas} producto(s) migrados a Cloudinary, ${con
 // dentro de cada grupo, primero los "mas vendidos". El resto conserva el orden de novedades.
 const ordenRecomendado = (list) => {
 const rank = (p) => { const d = getProductDisp(p); return d === "stock" ? 2 : d === "agotado" ? 0 : 1; };
-const mv = (p) => ((p.etiquetas || []).includes("mas_vendidos") ? 1 : 0);
+const mv = (p) => (masVendidoTopIds.has(p.id) ? 1 : 0);
 return [...list].sort((a, b) => (rank(b) - rank(a)) || (mv(b) - mv(a)));
 };
 const applyCatalogOrder = (list, config) => {
