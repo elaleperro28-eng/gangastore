@@ -2698,7 +2698,9 @@ const handleShareProduct = async (product) => {
 // normal, esa misma funcion redirige a ?p=<id> y la app sigue igual que
 // siempre.
 let shareUrl = window.location.origin + productUrl(product);
-const shareText = `Mira este perfume en Esencia Perfumeria: ${getProductName(product)} - ${formatPrice(getProductPrice(product))}`;
+const _precioShare = Number(getProductPrice(product)) || 0;
+const _transfShare = (!cyberOn && !esGiftCard(product) && _precioShare > 0) ? ` (${formatPrice(Math.round(_precioShare * (100 - TRANSFERENCIA_PCT) / 100))} con ${TRANSFERENCIA_PCT}% OFF por transferencia o efectivo)` : "";
+const shareText = `Mira este perfume en Esencia Perfumeria: ${getProductName(product)} - ${formatPrice(_precioShare)}${_transfShare}`;
 if (navigator.share) {
 try {
 await navigator.share({ title: getProductName(product), text: shareText, url: shareUrl });
@@ -5746,9 +5748,9 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div className="gs-hn-text">
 <h1 className="gs-hn-eyebrow">Perfumería en Bahía Blanca</h1>
 <div className="gs-hn-kicker">🎄 NAVIDAD EN ESENCIA</div>
-<div className="gs-hn-title">{cyberOn ? <>{CYBER.pct}% OFF en todo<br /><span>{CYBER.pct3}% llevando {CYBER.min3} perfumes</span></> : <>Neceser de regalo<br /><span>desde $150.000</span></>}</div>
+<div className="gs-hn-title">{cyberOn ? <>{CYBER.pct}% OFF en todo<br /><span>{CYBER.pct3}% llevando {CYBER.min3} perfumes</span></> : <>{TRANSFERENCIA_PCT}% OFF<br /><span>en efectivo y transferencia</span></>}</div>
 <HeroCountdown target={cyberOn ? CYBER.fin : (navidadEnvioOk ? NAVIDAD.ultimoPedido : 0)} label={cyberOn ? "⚡ Black Friday termina en" : "🎄 Último pedido con envío al país en"} />
-<p className="gs-hn-sub">{cyberOn ? "Descuento ya aplicado en los precios, hasta el lunes 7/12 a las 23:59. " : "Gift Cards y combos para regalar. "}{navidadEnvioOk ? "Último pedido con envío a todo el país: lunes 21/12." : "Regalá una Gift Card de último momento."}</p>
+<p className="gs-hn-sub">{cyberOn ? "Descuento ya aplicado en los precios, hasta el lunes 7/12 a las 23:59. " : "🎁 Neceser de regalo desde $150.000 · Gift Cards y combos para regalar. "}{navidadEnvioOk ? "Último pedido con envío a todo el país: lunes 21/12." : "Regalá una Gift Card de último momento."}</p>
 <div className="gs-hn-pay-title">Pagá como quieras</div>
 <div className="gs-hn-pay">
 <div className="gs-hn-pay-card"><b>💳 Tarjetas</b><small>Débito y crédito en cuotas</small></div>
