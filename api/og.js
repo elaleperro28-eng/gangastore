@@ -107,7 +107,7 @@ return html.replace(tagRegex, "");
 // Texto del producto dentro del HTML (para Google y para quien no ejecuta
 // JavaScript). La app de React lo reemplaza apenas carga, asi que a la
 // persona le queda la tienda de siempre.
-function bloqueProducto(p, nombre, precio, disp, canonicalUrl) {
+function bloqueProducto(p, nombre, precio, disp, canonicalUrl, conTransf) {
   const marca = String(p.marca || "").trim();
   const filas = [];
   if (marca) filas.push(["Marca", marca]);
@@ -132,6 +132,7 @@ function bloqueProducto(p, nombre, precio, disp, canonicalUrl) {
     '<h1 style="font-family:\'Playfair Display\',serif;font-size:28px;color:#fff;margin:0 0 12px">' + esc(nombre) + "</h1>" +
     (img ? '<img src="' + esc(img) + '" alt="' + esc(nombre) + '" width="320" style="max-width:100%;height:auto;border-radius:10px;background:#1b1b1b">' : "") +
     (precio > 0 ? '<p style="font-size:22px;color:#d4af37;font-weight:700;margin:12px 0 4px">$' + Math.round(precio).toLocaleString("es-AR") + " · " + estado + "</p>" : "") +
+    (conTransf ? '<p style="margin:0 0 8px;color:#9ddb9d;font-weight:700">💸 5% OFF con transferencia o efectivo: $' + Math.round(conTransf).toLocaleString("es-AR") + "</p>" : "") +
     (desc ? "<p>" + esc(desc) + "</p>" : "") +
     (filas.length ? "<ul>" + filas.map((f) => "<li><strong>" + esc(f[0]) + ":</strong> " + esc(f[1]) + "</li>").join("") + "</ul>" : "") +
     "<p>Perfume 100% original. Envío gratis en Bahía Blanca y a todo el país en compras desde $350.000. Pagá con tarjeta de débito o crédito, Mercado Pago, Nave, transferencia o efectivo.</p>" +
@@ -237,6 +238,16 @@ const canonicalUrl = SITE_URL + "/producto/" + (slug ? encodeURIComponent(slug) 
 const ogUrl = canonicalUrl;
 const precio = Number(p.precio || p.price || 0);
 const disp = p.disponibilidad || "stock";
+// 5% de descuento por pagar con transferencia o efectivo. No aplica durante el Black Friday
+// (25/11 al 7/12/2026, ver CYBER en App.jsx y lib/pricing.js) ni a las Gift Cards.
+const ahoraMs = Date.now();
+const enCyber = ahoraMs >= Date.parse("2026-11-25T00:00:00-03:00") && ahoraMs < Date.parse("2026-12-07T23:59:59-03:00");
+const conTransf = precio > 0 && !enCyber && disp !== "agotado" && !/gift\s*card/i.test(nombre) ? Math.round(precio * 0.95) : 0;
+const pesosAR = (n) => "$" + Math.round(n).toLocaleString("es-AR");
+const ogTitle = conTransf ? nombre + " | " + pesosAR(conTransf) + " con transferencia o efectivo" : title;
+const ogDescription = conTransf
+  ? ("💸 5% OFF con transferencia o efectivo: " + pesosAR(conTransf) + " (precio de lista " + pesosAR(precio) + "). " + description).slice(0, 220)
+  : description;
 
 let html = baseHtml;
 html = html.replace(/(<title>)[^<]*(<\/title>)/, "$1" + esc(title) + "$2");
@@ -246,11 +257,11 @@ html = replaceAttr(html, /(<link\s+rel="canonical"\s+href=")[^"]*(")/, canonical
 // product:* son los que WhatsApp/Facebook leen para mostrar el precio junto
 // a la vista previa del link, no solo el titulo/imagen.
 html = replaceAttr(html, /(<meta\s+property="og:type"\s+content=")[^"]*(")/, "product");
-html = replaceAttr(html, /(<meta\s+property="og:title"\s+content=")[^"]*(")/, title);
-html = replaceAttr(html, /(<meta\s+property="og:description"\s+content=")[^"]*(")/, description);
+html = replaceAttr(html, /(<meta\s+property="og:title"\s+content=")[^"]*(")/, ogTitle);
+html = replaceAttr(html, /(<meta\s+property="og:description"\s+content=")[^"]*(")/, ogDescription);
 html = replaceAttr(html, /(<meta\s+property="og:url"\s+content=")[^"]*(")/, ogUrl);
-html = replaceAttr(html, /(<meta\s+name="twitter:title"\s+content=")[^"]*(")/, title);
-html = replaceAttr(html, /(<meta\s+name="twitter:description"\s+content=")[^"]*(")/, description);
+html = replaceAttr(html, /(<meta\s+name="twitter:title"\s+content=")[^"]*(")/, ogTitle);
+html = replaceAttr(html, /(<meta\s+name="twitter:description"\s+content=")[^"]*(")/, ogDescription);
 if (precio > 0) {
 const productMeta =
 '<meta property="product:price:amount" content="' + esc(precio.toFixed(2)) + '" />\n' +
@@ -274,7 +285,7 @@ html = removeTag(html, /\s*<meta\s+property="og:image:height"\s+content="[^"]*"\
 // sabe leer al iniciar.
 // Texto y datos estructurados del producto en el HTML crudo.
 html = html.replace(/<\/head>/, jsonLdProducto(Object.assign({ id: String(id) }, p), nombre, precio, disp, canonicalUrl, image, descRaw.slice(0, 500)) + "\n</head>");
-html = html.replace(/<div id="root"><\/div>/, '<div id="root">' + bloqueProducto(p, nombre, precio, disp, canonicalUrl) + "</div>");
+html = html.replace(/<div id="root"><\/div>/, '<div id="root">' + bloqueProducto(p, nombre, precio, disp, canonicalUrl, conTransf) + "</div>");
 
 const bootstrapScript = "<script>history.replaceState(null,\"\",\"/?p=\"+" + jsStringLiteral(id) + ");</script>\n";
 html = html.replace(/<head>/, "<head>\n" + bootstrapScript);
