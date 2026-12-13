@@ -555,7 +555,7 @@ const composeAddress = () => {
   return addr;
 };
 const [isGift, setIsGift] = useState(false); const [giftMessage, setGiftMessage] = useState(""); const [hideGiftPrice, setHideGiftPrice] = useState(false); const [giftWrap, setGiftWrap] = useState(false);
-const [paymentMethod, setPaymentMethod] = useState(""); // "transferencia" | "efectivo" - obligatorio elegir antes de pedir por WhatsApp
+const [paymentMethod, setPaymentMethod] = useState(() => { try { const g = localStorage.getItem("pagoEsencia"); return (g === "transferencia" || g === "efectivo" || (g === "nave" && NAVE_ENABLED)) ? g : "transferencia"; } catch { return "transferencia"; } }); const [paymentTouched, setPaymentTouched] = useState(() => { try { return !!localStorage.getItem("pagoEsencia"); } catch { return false; } }); const [showBenefits, setShowBenefits] = useState(false); const formStartedRef = useRef(false); // "transferencia" | "efectivo" - obligatorio elegir antes de pedir por WhatsApp
 const [showQuiz, setShowQuiz] = useState(false);
 const [quizStep, setQuizStep] = useState(0);
 const [quizAnswers, setQuizAnswers] = useState({ genero: "", ocasion: "", aroma: "", tipo: "" });
@@ -840,6 +840,21 @@ useEffect(() => {
 useEffect(() => {
   try { localStorage.setItem("nombreEsencia", customerName); } catch {}
 }, [customerName]);
+
+// Medicion del embudo de compra (Google Analytics): ayuda a ver en que paso se
+// traba la gente. No cambia nada de lo que ve el cliente.
+const trackEv = (name, params) => { try { if (window.gtag) window.gtag("event", name, params || {}); } catch (e) {} };
+const trackFormStart = () => { if (formStartedRef.current) return; formStartedRef.current = true; trackEv("checkout_form_start", {}); };
+const choosePayment = (m) => {
+  setPaymentMethod(m); setPaymentTouched(true);
+  try { localStorage.setItem("pagoEsencia", m); } catch (e) {}
+  trackEv("add_payment_info", { payment_type: m });
+};
+const irAlErrorDelCarrito = () => {
+  setTimeout(() => { try { const el = document.getElementById("gs-envio-datos"); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }, 80);
+};
+useEffect(() => { if (promoCode.trim() || referralInput.trim() || isGift || (user && customerPoints > 0)) setShowBenefits(true); }, [promoCode, referralInput, isGift, user, customerPoints]);
+useEffect(() => { if (showCart) trackEv("cart_open", { items: cart.reduce((a, i) => a + i.qty, 0) }); }, [showCart]);
 
 useEffect(() => {
   try { localStorage.setItem("calleEsencia", customerStreet); } catch {}
@@ -2965,6 +2980,7 @@ setCustomerPoints(null);
 setRedeemPoints(false);
 };
 const handleQuickBuy = (product) => {
+trackEv("quick_buy_click", { item_id: product.id });
 const newCart = (() => {
 const exists = cart.find(i => i.id === product.id);
 if (exists) return cart.map(i => i.id === product.id ? { ...i, qty: i.qty + 1 } : i);
@@ -2972,10 +2988,11 @@ return [...cart, { ...product, qty: 1 }];
 })();
 setCart(newCart);
 setSelectedProduct(null);
-if (!customerName.trim() || !customerStreet.trim() || !customerLocality.trim() || customerPhone.replace(/\D/g, "").length < 8 || !paymentMethod) {
+if (!customerName.trim() || !customerStreet.trim() || !customerLocality.trim() || customerPhone.replace(/\D/g, "").length < 8 || !paymentTouched) {
 setShowCart(true);
 return;
 }
+trackEv("quick_buy_checkout", { value: newCart.reduce((a, i) => a + (Number(i.precio) || 0) * i.qty, 0) });
 handleCheckout(newCart);
 };
 
@@ -3084,12 +3101,16 @@ return data.checkout_url;
 const handleCheckout = async (cartOverride) => {
 if (!customerName.trim() || !customerStreet.trim() || !customerLocality.trim() || !paymentMethod) {
 setCheckoutError("Completa tu nombre, direccion (calle y localidad) y forma de pago (transferencia o efectivo) para poder enviar el pedido.");
+trackEv("checkout_validation_error", { campo: !customerName.trim() ? "nombre" : !customerStreet.trim() ? "calle" : !customerLocality.trim() ? "localidad" : "pago" });
 setShowCart(true);
+irAlErrorDelCarrito();
 return;
 }
 if (customerPhone.replace(/\D/g, "").length < 8) {
 setCheckoutError("Ingresa un telefono de contacto valido (minimo 8 numeros) para poder coordinar la entrega.");
+trackEv("checkout_validation_error", { campo: "telefono" });
 setShowCart(true);
+irAlErrorDelCarrito();
 return;
 }
 setCheckoutError("");
@@ -6685,17 +6706,18 @@ return (
 <button type="button" onClick={() => abrirConsulta("carrito")} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", padding: "11px", marginBottom: "16px", fontSize: "14px", fontWeight: "700", borderRadius: "8px", border: "1px solid #25D366", background: "transparent", color: "#25D366", textDecoration: "none", boxSizing: "border-box" , cursor: "pointer" }}>💬 Prefiero consultar este carrito por WhatsApp</button>
 <div style={{ borderTop: "1px solid #2b2b2b", paddingTop: "16px", marginTop: "16px" }}>
 <div style={{ fontSize: "20px", fontWeight: "bold", marginBottom: "16px" }}>Total: {formatPrice(totalAPagar)}{transfDiscount > 0 && <span style={{ color: "#9ddb9d", fontSize: 13, display: "block" }}>(incluye {TRANSFERENCIA_PCT}% OFF por pagar con {paymentMethod === "transferencia" ? "transferencia" : "efectivo"}: -{formatPrice(transfDiscount)})</span>}{transfPotencial > 0 && transfDiscount === 0 && paymentMethod !== "nave" && <span style={{ color: "#9ddb9d", fontSize: 13, display: "block" }}>💸 Pagando con transferencia o efectivo: {formatPrice(finalTotal - transfPotencial)} ({TRANSFERENCIA_PCT}% OFF)</span>}{discountFromPoints > 0 && <span style={{ color: "#d4af37", fontSize: 13, display: "block" }}>(incluye descuento de {formatPrice(discountFromPoints)} por puntos)</span>}{decantComboDiscount > 0 && <span style={{ color: "#7ea87a", fontSize: 13, display: "block" }}>(incluye {formatPrice(decantComboDiscount)} OFF por set de decants)</span>}{perfumeComboDiscount > 0 && <span style={{ color: "#7ea87a", fontSize: 13, display: "block" }}>(incluye {formatPrice(perfumeComboDiscount)} OFF por combo de perfumes)</span>}{cyberDiscount > 0 && <span style={{ color: "#f5d36b", fontSize: 13, display: "block" }}>(incluye {formatPrice(cyberDiscount)} OFF de Black Friday {cyberPctDe(cart)}%)</span>}{cuponDiscount > 0 && <span style={{ color: "#9ddb9d", fontSize: 13, display: "block" }}>(incluye {formatPrice(cuponDiscount)} OFF por cupon {cuponEval.cupon && cuponEval.cupon.id})</span>}</div>
-<div style={S.checkoutSectionTitle}>📦 Datos de envío</div>
+<div id="gs-envio-datos" style={S.checkoutSectionTitle}>📦 Datos de envío</div>
 <div style={{ marginBottom: 12 }}>
-<input type="text" placeholder="Nombre y apellido *" value={customerName} onChange={e => { setCustomerName(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, marginBottom: 8, ...(checkoutError && !customerName.trim() ? { border: "1px solid #8b1a2a" } : {}) }} />
-<input type="text" placeholder="Calle y numero *" value={customerStreet} onChange={e => { setCustomerStreet(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, marginBottom: 8, ...(checkoutError && !customerStreet.trim() ? { border: "1px solid #8b1a2a" } : {}) }} />
-<input type="text" placeholder="Barrio o localidad *" value={customerLocality} onChange={e => { setCustomerLocality(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, marginBottom: 8, ...(checkoutError && !customerLocality.trim() ? { border: "1px solid #8b1a2a" } : {}) }} />
+<input type="text" onFocus={trackFormStart} placeholder="Nombre y apellido *" value={customerName} onChange={e => { setCustomerName(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, marginBottom: 8, ...(checkoutError && !customerName.trim() ? { border: "1px solid #8b1a2a" } : {}) }} />
+<input type="text" onFocus={trackFormStart} placeholder="Calle y numero *" value={customerStreet} onChange={e => { setCustomerStreet(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, marginBottom: 8, ...(checkoutError && !customerStreet.trim() ? { border: "1px solid #8b1a2a" } : {}) }} />
+<input type="text" onFocus={trackFormStart} placeholder="Barrio o localidad *" value={customerLocality} onChange={e => { setCustomerLocality(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, marginBottom: 8, ...(checkoutError && !customerLocality.trim() ? { border: "1px solid #8b1a2a" } : {}) }} />
 <textarea placeholder="Referencia para la entrega (piso, depto, entre calles...) - opcional" value={customerReference} onChange={e => setCustomerReference(e.target.value)} style={{ ...S.input, minHeight: 44, resize: "vertical", marginBottom: 8 }} />
-<input type="text" placeholder="Tu telefono de contacto *" value={customerPhone} onChange={e => { setCustomerPhone(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, ...(checkoutError && customerPhone.replace(/\D/g, "").length < 8 ? { border: "1px solid #8b1a2a" } : {}) }} />
+<input type="text" onFocus={trackFormStart} placeholder="Tu telefono de contacto *" value={customerPhone} onChange={e => { setCustomerPhone(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, ...(checkoutError && customerPhone.replace(/\D/g, "").length < 8 ? { border: "1px solid #8b1a2a" } : {}) }} />
 {checkoutError && <p style={{ color: "#e57373", fontSize: 13, margin: "6px 0 0" }}>{checkoutError}</p>}
 </div>
 <p style={{ color: "#8a8a8a", fontSize: 12, margin: "-8px 0 12px" }}>* Campos obligatorios para poder pedir por WhatsApp</p>
-<div style={S.checkoutSectionTitle}>🎁 Descuentos y beneficios</div>
+<button type="button" onClick={() => setShowBenefits(v => !v)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", background: "#1a1a1a", border: "1px solid #2b2b2b", color: "#e8ddc0", borderRadius: "8px", padding: "11px 12px", marginBottom: "12px", fontSize: "13.5px", fontWeight: 600, cursor: "pointer" }}><span>🎁 ¿Tenés un código, puntos o es un regalo?</span><span style={{ color: "#d4af37" }}>{(showBenefits || cyberOn) ? "▴" : "▾"}</span></button>
+{(showBenefits || cyberOn) && (<>
 {cyberOn ? (
 <div style={{ background: "#2a2210", border: "1px solid #d4af37", borderRadius: "8px", padding: "12px 14px", marginBottom: "12px", color: "#f5d36b", fontSize: "13.5px", fontWeight: 700 }}>{"🖤 Ya tenés el " + CYBER.pct + "% de Black Friday aplicado en los precios (y " + CYBER.pct3 + "% si llevás " + CYBER.min3 + " perfumes). Es el único descuento activo hasta el 7/12: no se suman cupones, puntos ni referidos."}</div>
 ) : (
@@ -6723,20 +6745,21 @@ return (
 {isGift && (<label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#fff", fontSize: "13px", cursor: "pointer", marginTop: "8px" }}><input type="checkbox" checked={giftWrap} onChange={e => setGiftWrap(e.target.checked)} />🎀 Envolver para regalo (sin costo)</label>)}
 {isGift && (<label style={{ display: "flex", alignItems: "center", gap: "8px", color: "#fff", fontSize: "13px", cursor: "pointer", marginTop: "8px" }}><input type="checkbox" checked={hideGiftPrice} onChange={e => setHideGiftPrice(e.target.checked)} />No mostrar el precio en el paquete</label>)}
 </div>
+</>)}
 <div style={S.checkoutSectionTitle}>💳 Forma de pago *</div>
 <div style={{ background: "#1a1a1a", border: "1px solid " + (checkoutError && !paymentMethod ? "#8b1a2a" : "#2b2b2b"), borderRadius: "8px", padding: "10px 12px", marginBottom: "12px" }}>
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "transferencia" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
-<input type="radio" name="paymentMethod" checked={paymentMethod === "transferencia"} onChange={() => { setPaymentMethod("transferencia"); if (checkoutError) setCheckoutError(""); }} />
+<input type="radio" name="paymentMethod" checked={paymentMethod === "transferencia"} onChange={() => { choosePayment("transferencia"); if (checkoutError) setCheckoutError(""); }} />
 🏦 Transferencia bancaria{!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}
 </label>
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "efectivo" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
-<input type="radio" name="paymentMethod" checked={paymentMethod === "efectivo"} onChange={() => { setPaymentMethod("efectivo"); if (checkoutError) setCheckoutError(""); }} />
+<input type="radio" name="paymentMethod" checked={paymentMethod === "efectivo"} onChange={() => { choosePayment("efectivo"); if (checkoutError) setCheckoutError(""); }} />
 💵 Efectivo (al momento de la entrega){!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}
 </label>
 {NAVE_ENABLED && (
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "nave" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
-<input type="radio" name="paymentMethod" checked={paymentMethod === "nave"} onChange={() => { setPaymentMethod("nave"); if (checkoutError) setCheckoutError(""); }} />
+<input type="radio" name="paymentMethod" checked={paymentMethod === "nave"} onChange={() => { choosePayment("nave"); if (checkoutError) setCheckoutError(""); }} />
 🏦 Cuotas (Nave)
 </label>
 )}
@@ -6767,9 +6790,12 @@ return (
 <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", fontSize: "12.5px", color: "#e8ddc0" }}><span>📦</span><span>{cart.some(i => getProductDisp(i) === "pedido") ? "Algunos productos de tu pedido son por encargue: revisa los dias habiles en cada ficha" : "Coordinamos el envio apenas confirmes tu pedido por WhatsApp"}</span></div>
 {getOrderCutoffMessage(cart) && (<div style={{ display: "flex", alignItems: "flex-start", gap: "8px", fontSize: "12.5px", color: "#d4af37", fontWeight: 600 }}><span>{getOrderCutoffMessage(cart)}</span></div>)}
 </div>
-<button onClick={() => handleCheckout()} style={{ ...S.btn, display: "block", width: "100%", border: "none", textAlign: "center", padding: "12px", cursor: "pointer" }}>
-{paymentMethod === "nave" ? "Pagar con Nave" : "Pedir por WhatsApp"}
+<div style={{ position: "sticky", bottom: 0, zIndex: 5, background: "#0f0f0f", padding: "10px 0 4px", marginTop: "4px", borderTop: "1px solid #2b2b2b" }}>
+{checkoutError && <p style={{ color: "#e57373", fontSize: 13, margin: "0 0 8px" }}>{checkoutError}</p>}
+<button onClick={() => handleCheckout()} style={{ ...S.btn, display: "block", width: "100%", border: "none", textAlign: "center", padding: "13px", cursor: "pointer", fontSize: "15px" }}>
+{paymentMethod === "nave" ? "Pagar con Nave" : "Pedir por WhatsApp"} · {formatPrice(totalAPagar)}
 </button>
+</div>
 <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", marginTop: "16px", paddingTop: "16px", borderTop: "1px solid #2b2b2b" }}>
 <div style={{ flex: 1, textAlign: "center", fontSize: "10px", color: "#bdbdbd" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4af37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", margin: "0 auto 4px" }}><path d="M20 6L9 17l-5-5"></path></svg>100% Original</div>
 <div style={{ flex: 1, textAlign: "center", fontSize: "10px", color: "#bdbdbd" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4af37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", margin: "0 auto 4px" }}><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>Envio asegurado</div>
