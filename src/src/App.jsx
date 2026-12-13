@@ -234,6 +234,19 @@ const metaIds = (i) => {
   if (i.isCombo && Array.isArray(i.comboItems) && i.comboItems.length) return i.comboItems.map(x => x.id).filter(Boolean);
   return [String(i.id || "").replace(/_decant\d+$/, "")].filter(Boolean);
 };
+// Disponibilidad de cada linea para los mensajes, los pedidos guardados y el panel:
+// "EN STOCK" o "POR ENCARGO (N dias habiles)". Las Gift Cards no llevan.
+const diasEncargo = (i) => { const n = parseInt(i && i.diasHabiles, 10); return Number.isFinite(n) && n > 0 ? n : 3; };
+const dispTextoItem = (i) => {
+  if (!i || esGiftCard(i)) return "";
+  if (i.isCombo) return Number(i.comboPedidoDias) > 0 ? "POR ENCARGO (el combo trae perfumes por encargo: " + Number(i.comboPedidoDias) + " dias habiles)" : "EN STOCK";
+  return i.disponibilidad === "pedido" ? "POR ENCARGO (" + diasEncargo(i) + " dias habiles)" : "EN STOCK";
+};
+const lineaConDisp = (i) => { const t = dispTextoItem(i); return t ? " [" + t + "]" : ""; };
+const resumenEncargoTxt = (lineas) => {
+  const dias = (lineas || []).filter(i => dispTextoItem(i).startsWith("POR ENCARGO")).map(i => i.isCombo ? Number(i.comboPedidoDias) : diasEncargo(i));
+  return dias.length ? " - ⏳ ATENCION: este pedido tiene productos POR ENCARGO (demoran hasta " + Math.max(...dias) + " dias habiles); los que dicen EN STOCK estan disponibles ya" : "";
+};
 const schemaAvailability = (disp) => disp === "agotado" ? "https://schema.org/OutOfStock" : disp === "pedido" ? "https://schema.org/BackOrder" : "https://schema.org/InStock";
 const QUIZ_QUESTIONS = [
 { key: "genero", pregunta: "¿Para quién es el perfume?", opciones: [
@@ -1197,7 +1210,7 @@ p.createdAt && p.createdAt.toDate ? p.createdAt.toDate().toLocaleString("es-AR")
 p.nombre || "",
 p.telefono || "",
 p.direccion || "",
-(p.items || []).map(it => `${it.qty}x ${it.nombre}`).join(" | "),
+(p.items || []).map(it => `${it.qty}x ${it.nombre}${it.disp ? " [" + it.disp + "]" : ""}`).join(" | "),
 p.subtotal ?? "",
 p.descuento ?? "",
 p.total ?? "",
@@ -1478,7 +1491,7 @@ if (mpReturn === "success") {
 try {
 const pending = JSON.parse(localStorage.getItem("mpPedidoPendiente") || "null");
 if (pending) {
-let msg = "Hola! Quiero confirmar mi pedido (ya pague con Mercado Pago ✅): " + pending.cartUsed.map(i => getProductName(i) + " x" + i.qty).join(", ");
+let msg = "Hola! Quiero confirmar mi pedido (ya pague con Mercado Pago ✅): " + pending.cartUsed.map(i => getProductName(i) + " x" + i.qty + lineaConDisp(i)).join(", ") + resumenEncargoTxt(pending.cartUsed);
 msg += " - Nombre: " + pending.customerName;
 msg += " - Direccion de envio: " + pending.customerAddress;
 if (pending.promoCode) msg += " - Codigo promocional: " + pending.promoCode;
@@ -1489,7 +1502,7 @@ msg += " - Pago realizado con Mercado Pago - Total: " + formatPrice(pending.tota
 // aprobo el pago (auto_return: "approved" en la preferencia), asi que el
 // pedido se guarda como pagado.
 setDoc(doc(db, "pedidos", pending.orderId), {
-items: (pending.cartUsed || []).map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, precio: Number(i.precio) || 0 })),
+items: (pending.cartUsed || []).map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, precio: Number(i.precio) || 0, disp: dispTextoItem(i) })),
 total: pending.totalAEnviar,
 medioPago: "mercadopago",
 origen: "mercadopago",
@@ -1565,7 +1578,7 @@ if (statusName === "SUCCESS_PROCESSED") {
 try {
 fetch("/api/nave-confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId: pending.orderId, paymentRequestId: pending.paymentRequestId, env: naveEnv }) }).catch(() => {});
 } catch (e) {}
-let msg = "Hola! Quiero confirmar mi pedido (ya pague con Nave ✅): " + pending.cartUsed.map(i => getProductName(i) + " x" + i.qty).join(", ");
+let msg = "Hola! Quiero confirmar mi pedido (ya pague con Nave ✅): " + pending.cartUsed.map(i => getProductName(i) + " x" + i.qty + lineaConDisp(i)).join(", ") + resumenEncargoTxt(pending.cartUsed);
 msg += " - Nombre: " + pending.customerName;
 msg += " - Direccion de envio: " + pending.customerAddress;
 if (pending.promoCode) msg += " - Codigo promocional: " + pending.promoCode;
@@ -1575,7 +1588,7 @@ msg += " - Pago realizado con Nave - Total: " + formatPrice(pending.totalAEnviar
 // Registro del pedido: a esta pantalla solo se llega cuando confirmamos
 // contra la API de Nave que el pago esta aprobado (SUCCESS_PROCESSED).
 addDoc(collection(db, "pedidos"), {
-items: (pending.cartUsed || []).map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, precio: Number(i.precio) || 0 })),
+items: (pending.cartUsed || []).map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, precio: Number(i.precio) || 0, disp: dispTextoItem(i) })),
 total: pending.totalAEnviar,
 medioPago: "nave",
 origen: "nave",
@@ -2793,6 +2806,7 @@ imageUrl: fotos[0] || "",
 isCombo: true,
 envioGratis: !!combo.envioGratis,
 comboItems: lineas.map(l => ({ id: l.p.id, nombre: l.nombre })),
+comboPedidoDias: lineas.reduce((m, l) => (l.p && l.p.disponibilidad === "pedido") ? Math.max(m, diasEncargo(l.p)) : m, 0),
 });
 };
 
@@ -3116,7 +3130,7 @@ setShowCart(true);
 return;
 }
 const orderId = "EP" + Date.now().toString(36).toUpperCase();
-let msg = "Hola! Quiero pedir (Pedido #" + orderId + "): " + cartUsed.map(i => getProductName(i) + " x" + i.qty).join(", ");
+let msg = "Hola! Quiero pedir (Pedido #" + orderId + "): " + cartUsed.map(i => getProductName(i) + " x" + i.qty + lineaConDisp(i)).join(", ") + resumenEncargoTxt(cartUsed);
 msg += " - Nombre: " + customerName.trim();
 msg += " - Direccion de envio: " + composeAddress();
 if (promoCode) msg += " - Codigo promocional: " + promoCode;
@@ -3237,7 +3251,7 @@ if (totalBeneficios >= ENVIO_GRATIS_PAIS || cartUsed.some(i => i.isCombo && i.en
 // negocio por WhatsApp); solo deja constancia de que el pedido se mando.
 try {
 await addDoc(collection(db, "pedidos"), {
-items: cartUsed.map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, precio: Number(i.precio) || 0 })),
+items: cartUsed.map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, precio: Number(i.precio) || 0, disp: dispTextoItem(i) })),
 subtotal: totalCartUsed,
 descuento: usedDiscount,
 total: totalAEnviar,
@@ -3308,7 +3322,7 @@ const getProductPrice = (p) => p.precio || p.price || 0;
 // armado con todos los datos); este es un atajo mas informal, disponible
 // apenas hay productos en el carrito.
 const buildCartWhatsAppUrl = (nombre) => {
-  const lineas = cart.map(i => `- ${i.qty}x ${getProductName(i)} (${formatPrice(priceCyber(i, getProductPrice(i)))})`).join("\n");
+  const lineas = cart.map(i => `- ${i.qty}x ${getProductName(i)} (${formatPrice(priceCyber(i, getProductPrice(i)))})${lineaConDisp(i)}`).join("\n");
   const msg = `Hola! Soy ${nombre || "un cliente"}. Te consulto por estos productos de mi carrito:\n${lineas}\nTotal: ${formatPrice(totalCart - cyberDescuentoDe(cart))}`;
   return "https://wa.me/2914261941?text=" + encodeURIComponent(msg);
 };
@@ -3337,14 +3351,14 @@ const enviarConsulta = async () => {
     total = 0;
     msg = `Hola! Soy ${nombre}. Vi el Black Friday (${CYBER.pct}% OFF en toda la tienda y ${CYBER.pct3}% llevando ${CYBER.min3} perfumes) y quiero que me ayuden a elegir un perfume.`;
   } else if (esCarrito) {
-    items = cart.map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, precio: Number(priceCyber(i, getProductPrice(i))) || 0 }));
+    items = cart.map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, precio: Number(priceCyber(i, getProductPrice(i))) || 0, disp: dispTextoItem(i) }));
     total = totalCart - cyberDescuentoDe(cart);
-    const lineas = cart.map(i => `- ${i.qty}x ${getProductName(i)} (${formatPrice(priceCyber(i, getProductPrice(i)))})`).join("\n");
+    const lineas = cart.map(i => `- ${i.qty}x ${getProductName(i)} (${formatPrice(priceCyber(i, getProductPrice(i)))})${lineaConDisp(i)}`).join("\n");
     msg = `Hola! Soy ${nombre}. Te consulto por estos productos de mi carrito:\n${lineas}\nTotal: ${formatPrice(total)}`;
   } else {
-    items = [{ id: prod.id, nombre: getProductName(prod), qty: 1, precio: Number(priceCyber(prod, getProductPrice(prod))) || 0 }];
+    items = [{ id: prod.id, nombre: getProductName(prod), qty: 1, precio: Number(priceCyber(prod, getProductPrice(prod))) || 0, disp: dispTextoItem(prod) }];
     total = Number(priceCyber(prod, getProductPrice(prod))) || 0;
-    msg = `Hola! Soy ${nombre}. Quiero consultar sobre: ${getProductName(prod)}`;
+    msg = `Hola! Soy ${nombre}. Quiero consultar sobre: ${getProductName(prod)}${lineaConDisp(prod)}`;
   }
   const tel = consultaTelefono.trim();
   try { localStorage.setItem("nombreEsencia", nombre); if (tel) localStorage.setItem("telefonoEsencia", tel); } catch {}
@@ -4341,7 +4355,7 @@ return (
 <div style={{ color: "#d4af37", fontWeight: 700, fontSize: "13px", marginBottom: "8px" }}>🛍️ PEDIDO</div>
 {items.map((it, i) => (
 <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "13.5px", padding: "5px 0", borderBottom: "1px dashed #2b2b2b" }}>
-<span style={{ color: "#fff" }}>{it.qty} × {it.nombre}</span>
+<span style={{ color: "#fff" }}>{it.qty} × {it.nombre}{it.disp && <span style={{ marginLeft: "8px", fontSize: "11px", fontWeight: 800, borderRadius: "10px", padding: "2px 8px", background: String(it.disp).startsWith("POR ENCARGO") ? "#3a2a10" : "#10241a", color: String(it.disp).startsWith("POR ENCARGO") ? "#f0b24a" : "#9ddb9d", border: "1px solid " + (String(it.disp).startsWith("POR ENCARGO") ? "#f0b24a" : "#7ea87a") }}>{it.disp}</span>}</span>
 <span style={{ color: "#bdbdbd", whiteSpace: "nowrap" }}>{formatPrice((Number(it.precio) || 0) * (Number(it.qty) || 0))}</span>
 </div>
 ))}
@@ -6640,6 +6654,7 @@ return (
 <img src={optimizeImg(getProductImage(item), "t")} alt={getProductName(item)} loading="lazy" decoding="async" style={{ width: "60px", height: "60px", objectFit: "contain", background: "#fff", borderRadius: "6px" }} />
 <div style={{ flex: 1 }}>
 <div style={{ fontWeight: "bold", fontSize: "14px" }}>{getProductName(item)}</div>
+{dispTextoItem(item) && <div style={{ fontSize: "11.5px", fontWeight: 700, color: dispTextoItem(item).startsWith("POR ENCARGO") ? "#f0b24a" : "#9ddb9d" }}>{dispTextoItem(item).startsWith("POR ENCARGO") ? "⏳ " : "✔ "}{dispTextoItem(item)}</div>}
 {item.isCombo && Array.isArray(item.comboItems) && item.comboItems.length > 0 && <div style={{ fontSize: "11.5px", color: "#9a9a9a", lineHeight: 1.35 }}>{item.comboItems.map(x => x.nombre).join(" + ")}</div>}
 {item.isCombo && item.envioGratis && <div style={{ fontSize: "11.5px", color: "#9ddb9d", fontWeight: 700 }}>🚚 Envío gratis</div>}
 <div style={{ color: "#d4af37", display: "flex", gap: "8px", alignItems: "baseline", flexWrap: "wrap" }}>{cyberAplica(item) ? precioCyberJSX(item, getProductPrice(item)) : formatPrice(getProductPrice(item))}</div>
