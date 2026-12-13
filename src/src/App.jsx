@@ -1,4 +1,4 @@
-  import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { initializeApp } from "firebase/app";
 import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, getDoc, setDoc, where, getDocs, limit } from "firebase/firestore";
 
@@ -495,7 +495,7 @@ const [customersWithPoints, setCustomersWithPoints] = useState([]);
 // puntosClientes (unico lugar donde ya se guardan esos datos) para cualquier
 // cliente, no solo los que tienen 300+ puntos.
 const [customersByUid, setCustomersByUid] = useState({});
-const [abandonedCartsRaw, setAbandonedCartsRaw] = useState([]);
+const [abandonedCartsRaw, setAbandonedCartsRaw] = useState([]); const [visitorCartsRaw, setVisitorCartsRaw] = useState([]);
 const [tickerProducts, setTickerProducts] = useState([]);
 const [cart, setCart] = useState(() => {
   try {
@@ -1433,6 +1433,15 @@ setAbandonedCartsRaw(snap.docs.map(d => ({ id: d.id, ...d.data() })));
 return () => unsub6();
 }, [isAdmin]);
 
+// Carritos de visitantes sin cuenta que dejaron su WhatsApp (ver sincronizacion de visitantes mas arriba).
+useEffect(() => {
+if (!isAdmin) { setVisitorCartsRaw([]); return; }
+const unsubV = onSnapshot(collection(db, "carritosVisitantes"), (snap) => {
+setVisitorCartsRaw(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+}, (e) => console.error("CARRITOS_VISITANTES_LIST_ERROR", e));
+return () => unsubV();
+}, [isAdmin]);
+
 // Si alguien entra directo con un link tipo "?p=<id>" (compartido por WhatsApp,
 // redes, Google Shopping, etc.), abrimos automaticamente el producto
 // correspondiente. El "?p=" se lee UNA sola vez con el valor que tenia la URL
@@ -1869,6 +1878,28 @@ setDoc(doc(db, "carritosClientes", user.uid), { carrito: cart, favoritos: favori
 }, 1500);
 return () => { if (cartSyncTimerRef.current) clearTimeout(cartSyncTimerRef.current); };
 }, [cart, favorites, user]);
+
+// Visitantes sin cuenta: si dejaron su WhatsApp y un carrito sin terminar, se guarda una copia
+// chica (nombre, WhatsApp y productos) para poder escribirles desde el panel de administracion.
+// Cuando el carrito queda vacio (por ejemplo al terminar el pedido) se guarda vacio y deja de aparecer.
+const guestCartTimerRef = useRef(null);
+useEffect(() => {
+if (user) return;
+const tel = (customerPhone || "").replace(/\D/g, "");
+if (tel.length < 8 || tel.length > 15) return;
+let hadSaved = false;
+try { hadSaved = localStorage.getItem("carritoVisitanteEsencia") === tel; } catch (e) {}
+if (cart.length === 0 && !hadSaved) return;
+if (guestCartTimerRef.current) clearTimeout(guestCartTimerRef.current);
+guestCartTimerRef.current = setTimeout(() => {
+const compact = cart.slice(0, 30).map(i => ({ id: String(i.id).slice(0, 80), nombre: String(getProductName(i)).slice(0, 120), precio: Number(i.precio) || 0, qty: Number(i.qty) || 1 }));
+const total = compact.reduce((a, i) => a + i.precio * i.qty, 0);
+setDoc(doc(db, "carritosVisitantes", tel), { nombre: (customerName || "").trim().slice(0, 80), telefono: tel, carrito: compact, total, updatedAt: serverTimestamp() })
+.then(() => { try { if (compact.length) localStorage.setItem("carritoVisitanteEsencia", tel); else localStorage.removeItem("carritoVisitanteEsencia"); } catch (e) {} })
+.catch(e => console.error("CARRITO_VISITANTE_WRITE_ERROR", e));
+}, 4000);
+return () => { if (guestCartTimerRef.current) clearTimeout(guestCartTimerRef.current); };
+}, [cart, customerPhone, customerName, user]);
 
 const [adminLoginBusy, setAdminLoginBusy] = useState(false);
 const handleAdminLogin = async () => {
@@ -3778,8 +3809,15 @@ const abandonedCartsList = abandonedCartsRaw
 const total = c.carrito.reduce((acc, i) => acc + (Number(i.precio) || 0) * (Number(i.qty) || 1), 0);
 const hoursAgo = (Date.now() - c.updatedAt.toDate().getTime()) / 3600000;
 const cliente = customersByUid[c.id] || {};
-return { ...c, total, hoursAgo, nombre: cliente.nombre, telefono: cliente.telefono, email: cliente.email };
+return { ...c, total, hoursAgo, nombre: cliente.nombre, telefono: cliente.telefono, email: cliente.email, coleccion: "carritosClientes", docId: c.id };
 })
+.concat(visitorCartsRaw
+.filter(c => Array.isArray(c.carrito) && c.carrito.length > 0 && c.updatedAt && c.updatedAt.toDate)
+.map(c => {
+const total = c.carrito.reduce((acc, i) => acc + (Number(i.precio) || 0) * (Number(i.qty) || 1), 0);
+const hoursAgo = (Date.now() - c.updatedAt.toDate().getTime()) / 3600000;
+return { ...c, id: "v_" + c.id, total, hoursAgo, nombre: c.nombre, telefono: c.telefono, coleccion: "carritosVisitantes", docId: c.id, esVisitante: true };
+}))
 .filter(c => c.hoursAgo >= ABANDONED_CART_HOURS)
 .sort((a, b) => b.total - a.total);
 const handleMigrateImgurImages = async () => {
@@ -5162,7 +5200,7 @@ style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14p
 <>
 <div style={{ marginTop: "40px" }}>
 <h2 style={{ color: "#d4af37", marginBottom: "6px", fontFamily: "'Playfair Display', serif" }}>🛒 Carritos abandonados</h2>
-<p style={{ color: "#9a9a9a", fontSize: "13px", marginTop: 0, marginBottom: "16px" }}>Clientes logueados que agregaron productos al carrito hace mas de {ABANDONED_CART_HOURS} horas y todavia no compraron. El nombre y WhatsApp se guardan solo si el cliente ya compro alguna vez despues de que se guarda ese dato.</p>
+<p style={{ color: "#9a9a9a", fontSize: "13px", marginTop: 0, marginBottom: "16px" }}>Clientes (con cuenta o visitantes que dejaron su WhatsApp en el carrito) que agregaron productos hace mas de {ABANDONED_CART_HOURS} horas y todavia no compraron. En los clientes con cuenta, el nombre y WhatsApp se guardan solo si ya compraron alguna vez.</p>
 {abandonedCartsList.length === 0 ? (
 <p style={{ color: "#9a9a9a" }}>Por ahora no hay carritos abandonados.</p>
 ) : (
@@ -5171,7 +5209,7 @@ style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14p
 {abandonedCartsList.map(c => (
 <div key={c.id} style={{ ...S.adminCard, marginBottom: "12px", display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" }}>
 <div style={{ flex: 1, minWidth: "220px" }}>
-<strong>{c.nombre || "Cliente sin nombre guardado"}</strong>
+<strong>{c.nombre || "Cliente sin nombre guardado"}</strong>{c.esVisitante && <span style={{ marginLeft: 8, fontSize: 11, color: "#d4af37", border: "1px solid #d4af37", borderRadius: 10, padding: "1px 7px" }}>sin cuenta</span>}
 <div style={{ color: "#bdbdbd", fontSize: "13px" }}>{c.telefono ? `WhatsApp: ${c.telefono}` : "Sin WhatsApp guardado"}{c.email ? ` · ${c.email}` : ""}</div>
 <div style={{ color: "#9a9a9a", fontSize: "12px", marginTop: "2px" }}>{c.carrito.length} producto{c.carrito.length > 1 ? "s" : ""} · {formatHoursAgo(c.hoursAgo)}</div>
 <div style={{ color: "#d4af37", fontSize: "13px", fontWeight: "700" }}>{formatPrice(c.total)}</div>
@@ -5183,7 +5221,7 @@ onClick={() => {
 const itemsTxt = c.carrito.slice(0, 4).map(i => (i.nombre || "Producto") + (i.qty > 1 ? " x" + i.qty : "")).join(", ") + (c.carrito.length > 4 ? "..." : "");
 const msg = "Hola" + (c.nombre ? " " + c.nombre : "") + "! 💛 Te escribimos de Esencia Perfumeria porque vimos que dejaste en tu carrito " + itemsTxt + " sin terminar la compra. Si tenes alguna duda te ayudamos a resolverla, o si queres avanzar te lo dejamos reservado. Te dejamos el link para retomarlo: https://www.esenciaperfumeria.com.ar";
 window.open("https://wa.me/" + c.telefono.replace(/\D/g, "") + "?text=" + encodeURIComponent(msg), "_blank");
-updateDoc(doc(db, "carritosClientes", c.id), { recordatorioEnviado: serverTimestamp() }).catch(e => console.error("CARRITO_RECORDATORIO_ERROR", e));
+updateDoc(doc(db, c.coleccion || "carritosClientes", c.docId || c.id), { recordatorioEnviado: serverTimestamp() }).catch(e => console.error("CARRITO_RECORDATORIO_ERROR", e));
 }}
 style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14px", borderRadius: "6px", cursor: "pointer", fontSize: "13px", fontWeight: "700" }}
 >
@@ -5886,8 +5924,8 @@ return (
 <div style={{ ...S.section, paddingTop: "14px", paddingBottom: "2px", scrollMarginTop: "130px" }} id="masPedidos">
 <style>{`.gs-top-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none}.gs-top-track::-webkit-scrollbar{display:none}.gs-top-card{flex:0 0 152px;scroll-snap-align:start;background:#1a1a1a;border:1px solid #2b2b2b;border-radius:12px;padding:8px;display:flex;flex-direction:column;text-decoration:none;color:inherit}.gs-top-card img{width:100%;height:132px;object-fit:contain;background:#fff;border-radius:8px}.gs-top-name{font-size:12.5px;line-height:1.3;color:#fff;margin:8px 0 4px;min-height:32px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.gs-top-price{color:#d4af37;font-weight:800;font-size:14px}.gs-top-transf{color:#9ddb9d;font-size:11px;margin:2px 0 8px;min-height:15px}`}</style>
 <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "8px", marginBottom: "6px" }}>
-<div style={{ color: "#d4af37", fontWeight: 800, fontSize: "18px", fontFamily: "'Playfair Display', serif" }}>⭐ Los más pedidos</div>
-<button type="button" onClick={() => { setFilter("perfumes"); setTimeout(() => document.getElementById("productsSection")?.scrollIntoView({ behavior: "smooth" }), 60); }} style={{ background: "none", border: "none", color: "#bdbdbd", fontSize: "13px", textDecoration: "underline", cursor: "pointer" }}>Ver todos</button>
+<div style={{ color: "#1a1a1a", fontWeight: 800, fontSize: "18px", fontFamily: "'Playfair Display', serif" }}>⭐ Los más pedidos</div>
+<button type="button" onClick={() => { setFilter("perfumes"); setTimeout(() => document.getElementById("productsSection")?.scrollIntoView({ behavior: "smooth" }), 60); }} style={{ background: "none", border: "none", color: "#4a4a4a", fontSize: "13px", textDecoration: "underline", cursor: "pointer" }}>Ver todos</button>
 </div>
 <div className="gs-top-track">
 {tops.map(p => (
@@ -6757,7 +6795,7 @@ return (
 <input type="text" onFocus={trackFormStart} placeholder="Tu telefono de contacto *" value={customerPhone} onChange={e => { setCustomerPhone(e.target.value); if (checkoutError) setCheckoutError(""); }} style={{ ...S.input, ...(checkoutError && customerPhone.replace(/\D/g, "").length < 8 ? { border: "1px solid #8b1a2a" } : {}) }} />
 {checkoutError && <p style={{ color: "#e57373", fontSize: 13, margin: "6px 0 0" }}>{checkoutError}</p>}
 </div>
-<p style={{ color: "#8a8a8a", fontSize: 12, margin: "-8px 0 12px" }}>* Campos obligatorios para poder pedir por WhatsApp</p>
+<p style={{ color: "#8a8a8a", fontSize: 12, margin: "-8px 0 12px" }}>* Campos obligatorios para poder pedir por WhatsApp. Guardamos tu carrito con tu WhatsApp para ayudarte a terminar la compra.</p>
 <button type="button" onClick={() => setShowBenefits(v => !v)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", background: "#1a1a1a", border: "1px solid #2b2b2b", color: "#e8ddc0", borderRadius: "8px", padding: "11px 12px", marginBottom: "12px", fontSize: "13.5px", fontWeight: 600, cursor: "pointer" }}><span>🎁 ¿Tenés un código, puntos o es un regalo?</span><span style={{ color: "#d4af37" }}>{(showBenefits || cyberOn) ? "▴" : "▾"}</span></button>
 {(showBenefits || cyberOn) && (<>
 {cyberOn ? (
