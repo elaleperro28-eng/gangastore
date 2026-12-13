@@ -1,6 +1,17 @@
 {
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "p",
+          "value": "(?<id>.+)"
+        }
+      ],
+      "destination": "/api/og?id=:id"
+    },
+    {
       "source": "/producto/:slug/:id",
       "destination": "/api/og?id=:id"
     },
