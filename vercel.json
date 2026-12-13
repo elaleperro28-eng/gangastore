@@ -1,16 +1,19 @@
 {
-  "rewrites": [
+  "redirects": [
     {
       "source": "/",
       "has": [
         {
           "type": "query",
           "key": "p",
-          "value": "(?<id>.+)"
+          "value": "(?<id>[^&]+)"
         }
       ],
-      "destination": "/api/og?id=:id"
-    },
+      "destination": "/producto/:id",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
     {
       "source": "/producto/:slug/:id",
       "destination": "/api/og?id=:id"
