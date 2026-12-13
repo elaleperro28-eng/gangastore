@@ -1183,7 +1183,7 @@ if (d.startsWith("00")) d = d.slice(2);
 if (d.startsWith("54")) { if (!d.startsWith("549") && d.length === 12) d = "549" + d.slice(2); }
 else { d = d.replace(/^0/, ""); if (d.length === 10) d = "549" + d; else return null; }
 const msg = p.origen === "consulta_whatsapp" ? "Hola" + (p.nombre ? " " + p.nombre : "") + "! 💛 Te escribimos de Esencia Perfumeria. Vimos tu consulta y queremos ayudarte a concretar tu compra." : "Hola" + (p.nombre ? " " + p.nombre : "") + "! 💛 Te escribimos de Esencia Perfumeria por tu pedido" + (p.orderId ? " " + p.orderId : "") + ". Ya lo tenemos y queremos coordinar el envio. Gracias por tu compra!";
-return "https://wa.me/" + d + "?text=" + encodeURIComponent(msg);
+return "https://api.whatsapp.com/send?phone=" + d + "&text=" + encodeURIComponent(msg);
 };
 // Pedido de reseña en 1 clic: WhatsApp con el mensaje ya armado y el link /opinar con el nombre precargado.
 const waLinkResena = (p) => {
@@ -1195,7 +1195,7 @@ else { d = d.replace(/^0/, ""); if (d.length === 10) d = "549" + d; else return 
 const primerNombre = String(p.nombre || "").trim().split(/\s+/)[0] || "";
 const link = window.location.origin + "/opinar" + (p.nombre ? "?nombre=" + encodeURIComponent(String(p.nombre).trim()) : "");
 const msg = "Hola" + (primerNombre ? " " + primerNombre : "") + "! Gracias por tu compra en Esencia Perfumeria 💛 Nos encantaria conocer tu opinion sobre la atencion y la entrega de tu pedido. Nos ayudarias muchisimo si nos dejas tu reseña (con una foto de tu perfume) aca: " + link + " Y si tenes un minuto, tambien nos ayudas dejando tu opinion en Google: " + GOOGLE_REVIEW_URL;
-return "https://wa.me/" + d + "?text=" + encodeURIComponent(msg);
+return "https://api.whatsapp.com/send?phone=" + d + "&text=" + encodeURIComponent(msg);
 };
 const [pedidosSearch, setPedidosSearch] = useState("");
 const [pedidosFilterMedio, setPedidosFilterMedio] = useState("todos");
@@ -1553,7 +1553,7 @@ try {
 if (window.fbq) window.fbq("track", "Purchase", { value: pending.totalAEnviar, currency: "ARS", content_type: "product", contents: (pending.cartUsed || []).flatMap(i => metaIds(i).map(id => ({ id, quantity: i.qty }))) });
 if (window.gtag) window.gtag("event", "purchase", { transaction_id: pending.orderId || ("mp_" + Date.now()), value: pending.totalAEnviar, currency: "ARS", items: (pending.cartUsed || []).map(i => ({ item_id: i.id, item_name: getProductName(i), quantity: i.qty, price: Number(i.precio) || 0 })) });
 } catch (e) {}
-const waUrl = "https://wa.me/2914261941?text=" + encodeURIComponent(msg);
+const waUrl = "https://api.whatsapp.com/send?phone=5492914261941&text=" + encodeURIComponent(msg);
 window.open(waUrl, "_blank");
 localStorage.removeItem("mpPedidoPendiente");
 showToast("Pago acreditado! Te abrimos WhatsApp para coordinar el envio 💛");
@@ -1642,7 +1642,7 @@ try {
 if (window.fbq) window.fbq("track", "Purchase", { value: pending.totalAEnviar, currency: "ARS", content_type: "product", contents: (pending.cartUsed || []).flatMap(i => metaIds(i).map(id => ({ id, quantity: i.qty }))) });
 if (window.gtag) window.gtag("event", "purchase", { transaction_id: pending.orderId || ("nave_" + Date.now()), value: pending.totalAEnviar, currency: "ARS", items: (pending.cartUsed || []).map(i => ({ item_id: i.id, item_name: getProductName(i), quantity: i.qty, price: Number(i.precio) || 0 })) });
 } catch (e) {}
-const waUrl = "https://wa.me/2914261941?text=" + encodeURIComponent(msg);
+const waUrl = "https://api.whatsapp.com/send?phone=5492914261941&text=" + encodeURIComponent(msg);
 window.open(waUrl, "_blank");
 localStorage.removeItem("navePedidoPendiente");
 showToast("Pago acreditado! Te abrimos WhatsApp para coordinar el envio 💛");
@@ -2778,7 +2778,7 @@ try {
 await navigator.clipboard.writeText(shareUrl);
 showToast("Enlace copiado, listo para compartir");
 } catch {
-window.open(`https://wa.me/?text=${encodeURIComponent(shareText + " " + shareUrl)}`, "_blank");
+window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + " " + shareUrl)}`, "_blank");
 }
 };
 
@@ -3369,7 +3369,7 @@ try {
 if (window.fbq) window.fbq("track", "Purchase", { value: totalAEnviar, currency: "ARS", content_type: "product", contents: cartUsed.flatMap(i => metaIds(i).map(id => ({ id, quantity: i.qty }))) });
 if (window.gtag) window.gtag("event", "purchase", { transaction_id: "wa_" + Date.now(), value: totalAEnviar, currency: "ARS", items: cartUsed.map(i => ({ item_id: i.id, item_name: getProductName(i), quantity: i.qty, price: Number(i.precio) || 0 })) });
 } catch (e) {}
-const waUrl = "https://wa.me/2914261941?text=" + encodeURIComponent(msg);
+const waUrl = "https://api.whatsapp.com/send?phone=5492914261941&text=" + encodeURIComponent(msg);
 if (waWindow) {
 try {
 waWindow.document.body.innerHTML =
@@ -3444,7 +3444,7 @@ const buildCartWhatsAppUrl = (nombre) => {
     bloques: [waBloque("🛒 *PRODUCTOS*", [waLineasProductos(cart, (i) => Number(priceCyber(i, getProductPrice(i))) || 0)]), "💰 *Total: " + formatPrice(totalCart - cyberDescuentoDe(cart)) + "*"],
     cierre: "¿Me ayudan a cerrar el pedido? 🙏",
   });
-  return "https://wa.me/2914261941?text=" + encodeURIComponent(msg);
+  return "https://api.whatsapp.com/send?phone=5492914261941&text=" + encodeURIComponent(msg);
 };
 // Consultas por WhatsApp: antes de abrir el chat pedimos al menos el nombre y dejamos
 // el registro en "Pedidos recientes" del panel (estado "pendiente") para que no se pierda
@@ -3507,7 +3507,7 @@ const enviarConsulta = async () => {
     ]);
   } catch (e) { console.error("CONSULTA_LOG_ERROR", e); }
   try { if (window.fbq) window.fbq("track", "Lead", { value: total, currency: "ARS" }); } catch (e) {}
-  const waUrl = "https://wa.me/2914261941?text=" + encodeURIComponent(msg);
+  const waUrl = "https://api.whatsapp.com/send?phone=5492914261941&text=" + encodeURIComponent(msg);
   if (waWindow) { try { waWindow.location.href = waUrl; } catch (e) { window.location.href = waUrl; } } else { window.location.href = waUrl; }
   setConsultaEnviando(false);
   setConsultaModal(null);
@@ -5241,7 +5241,7 @@ customersWithPoints.map(c => (
 onClick={() => {
 const monto = pointsToDiscount(c.puntos);
 const msg = "Hola" + (c.nombre ? " " + c.nombre : "") + "! 💛 Te escribimos de Esencia Perfumeria: tenes " + formatPrice(monto) + " de descuento acumulado por tus puntos, todavia sin usar. Lo podes canjear en tu proximo pedido junto con el resto del catalogo. Te esperamos!";
-window.open("https://wa.me/" + c.telefono.replace(/\D/g, "") + "?text=" + encodeURIComponent(msg), "_blank");
+window.open("https://api.whatsapp.com/send?phone=" + c.telefono.replace(/\D/g, "") + "&text=" + encodeURIComponent(msg), "_blank");
 updateDoc(doc(db, "puntosClientes", c.id), { recordatorioEnviado: serverTimestamp() }).catch(e => console.error("RECORDATORIO_MARK_ERROR", e));
 }}
 style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14px", borderRadius: "6px", cursor: "pointer", fontSize: "13px", fontWeight: "700" }}
@@ -5281,7 +5281,7 @@ style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14p
 onClick={() => {
 const itemsTxt = c.carrito.slice(0, 4).map(i => (i.nombre || "Producto") + (i.qty > 1 ? " x" + i.qty : "")).join(", ") + (c.carrito.length > 4 ? "..." : "");
 const msg = "Hola" + (c.nombre ? " " + c.nombre : "") + "! 💛 Te escribimos de Esencia Perfumeria porque vimos que dejaste en tu carrito " + itemsTxt + " sin terminar la compra. Si tenes alguna duda te ayudamos a resolverla, o si queres avanzar te lo dejamos reservado. Te dejamos el link para retomarlo: https://www.esenciaperfumeria.com.ar";
-window.open("https://wa.me/" + c.telefono.replace(/\D/g, "") + "?text=" + encodeURIComponent(msg), "_blank");
+window.open("https://api.whatsapp.com/send?phone=" + c.telefono.replace(/\D/g, "") + "&text=" + encodeURIComponent(msg), "_blank");
 updateDoc(doc(db, c.coleccion || "carritosClientes", c.docId || c.id), { recordatorioEnviado: serverTimestamp() }).catch(e => console.error("CARRITO_RECORDATORIO_ERROR", e));
 }}
 style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14px", borderRadius: "6px", cursor: "pointer", fontSize: "13px", fontWeight: "700" }}
@@ -5340,7 +5340,7 @@ onClick={() => {
 const link = window.location.origin + "/opinar" + (reviewRequestName.trim() ? ("?nombre=" + encodeURIComponent(reviewRequestName.trim())) : "");
 const msg = "Hola" + (reviewRequestName.trim() ? " " + reviewRequestName.trim() : "") + "! Gracias por tu compra en Esencia Perfumeria 💛 Nos encantaria conocer tu opinion sobre la atencion y la entrega de tu pedido. Nos ayudarias muchisimo si nos dejas tu reseña (con una foto de tu perfume) aca: " + link + " Y si tenes un minuto, tambien nos ayudas dejando tu opinion en Google: " + GOOGLE_REVIEW_URL;
 const phone = reviewRequestPhone.replace(/\D/g, "");
-window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(msg), "_blank");
+window.open("https://api.whatsapp.com/send?phone=" + phone + "&text=" + encodeURIComponent(msg), "_blank");
 }}
 style={{ ...S.btn, width: "100%", padding: "10px", background: "#25D366", color: "#fff", border: "none" }}
 >
@@ -5402,7 +5402,7 @@ avisosStock.map(a => (
 <div style={{ color: "#bdbdbd", fontSize: "13px" }}>WhatsApp: {a.telefono}{a.email ? ` · ${a.email}` : ""}</div>
 <div style={{ color: a.estado === "contactado" ? "#9ddb9d" : "#e0b84a", fontSize: "12px", fontWeight: "700" }}>{a.estado === "contactado" ? "Ya avisado" : "Pendiente de avisar"}</div>
 </div>
-<a href={`https://wa.me/${(a.telefono || "").replace(/\D/g, "")}?text=${encodeURIComponent("Hola! Te escribo de Esencia Perfumeria porque volvio el stock de " + (a.productName || "tu perfume") + " que estabas esperando.")}`} target="_blank" rel="noreferrer" style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14px", borderRadius: "6px", textDecoration: "none", fontSize: "13px", fontWeight: "700" }}>WhatsApp</a>
+<a href={`https://api.whatsapp.com/send?phone=${(a.telefono || "").replace(/\D/g, "")}&text=${encodeURIComponent("Hola! Te escribo de Esencia Perfumeria porque volvio el stock de " + (a.productName || "tu perfume") + " que estabas esperando.")}`} target="_blank" rel="noreferrer" style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14px", borderRadius: "6px", textDecoration: "none", fontSize: "13px", fontWeight: "700" }}>WhatsApp</a>
 {a.estado !== "contactado" && <button onClick={() => handleMarkAvisoContacted(a.id)} style={{ ...S.btnOutline, padding: "8px 14px", fontSize: "13px" }}>Marcar avisado</button>}
 <button onClick={() => handleDeleteAviso(a.id)} style={{ background: "#cc0000", color: "#fff", border: "none", padding: "8px 14px", borderRadius: "6px", cursor: "pointer" }}>Eliminar</button>
 </div>
@@ -5574,7 +5574,7 @@ return (
 <div style={{ maxWidth: "760px", margin: "0 auto", padding: "36px 20px 60px", color: "#e8ddc0", lineHeight: "1.7" }}>
 <h1 style={{ color: "#d4af37", fontFamily: "'Playfair Display', serif", fontSize: "clamp(24px, 4vw, 34px)", marginBottom: "6px" }}>Política de Cambios y Devoluciones</h1>
 <p style={{ color: "#9a9a9a", fontSize: "13px", marginBottom: "28px" }}>Última actualización: agosto 2026</p>
-<a id="arrepentimiento" href={"https://wa.me/2914261941?text=" + encodeURIComponent("Hola! Quiero ejercer mi derecho de arrepentimiento (Botón de Arrepentimiento).\nNombre y apellido: \nN° de pedido / fecha de compra: \nProducto: ")} target="_blank" rel="noreferrer" style={{ display: "block", textAlign: "center", background: "#d4af37", color: "#0b0b0b", fontWeight: 800, padding: "14px 18px", borderRadius: "8px", textDecoration: "none", marginBottom: "28px", fontSize: "15px" }}>Botón de Arrepentimiento · Cancelar mi compra</a>
+<a id="arrepentimiento" href={"https://api.whatsapp.com/send?phone=5492914261941&text=" + encodeURIComponent("Hola! Quiero ejercer mi derecho de arrepentimiento (Botón de Arrepentimiento).\nNombre y apellido: \nN° de pedido / fecha de compra: \nProducto: ")} target="_blank" rel="noreferrer" style={{ display: "block", textAlign: "center", background: "#d4af37", color: "#0b0b0b", fontWeight: 800, padding: "14px 18px", borderRadius: "8px", textDecoration: "none", marginBottom: "28px", fontSize: "15px" }}>Botón de Arrepentimiento · Cancelar mi compra</a>
 
 <h2 style={{ color: "#fff", fontSize: "19px", marginTop: "28px", marginBottom: "10px" }}>1. Derecho de arrepentimiento (compras a distancia)</h2>
 <p>Como tu compra en Esencia Perfumeria se realiza a distancia (por WhatsApp, sin trato presencial previo), la Ley de Defensa del Consumidor (Ley 24.240) te reconoce el derecho de arrepentirte de tu compra dentro de los <strong style={{ color: "#d4af37" }}>10 días corridos</strong> desde que recibís el producto, sin necesidad de indicar ningún motivo.</p>
@@ -6207,7 +6207,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 <div style={{ color: "#fff", fontWeight: 700, fontSize: "15px", marginBottom: "6px" }}>No encontramos “{searchQuery.trim()}” en el catálogo</div>
 <div style={{ color: "#bdbdbd", fontSize: "13.5px", marginBottom: "14px" }}>Probá con otra palabra (la marca o parte del nombre) o escribinos: si no lo tenemos, lo conseguimos.</div>
 <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-<a href={"https://wa.me/2914261941?text=" + encodeURIComponent("🔎 *BÚSQUEDA DE PERFUME*\n" + WA_LINEA + "\nEstoy buscando: *" + searchQuery.trim() + "*\n\n¿Lo pueden conseguir? 🙏")} target="_blank" rel="noopener noreferrer" style={{ ...S.btn, textDecoration: "none", display: "inline-block", padding: "10px 18px" }}>Pedirlo por WhatsApp</a>
+<a href={"https://api.whatsapp.com/send?phone=5492914261941&text=" + encodeURIComponent("🔎 *BÚSQUEDA DE PERFUME*\n" + WA_LINEA + "\nEstoy buscando: *" + searchQuery.trim() + "*\n\n¿Lo pueden conseguir? 🙏")} target="_blank" rel="noopener noreferrer" style={{ ...S.btn, textDecoration: "none", display: "inline-block", padding: "10px 18px" }}>Pedirlo por WhatsApp</a>
 <button onClick={() => setSearchQuery("")} style={{ ...S.btnOutline, padding: "10px 18px" }}>Ver todo el catálogo</button>
 </div>
 </div>
@@ -6295,7 +6295,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 </div>
 </div>
 {user ? (
-<a href={"https://wa.me/?text=" + encodeURIComponent("Te invito a comprar en Esencia Perfumeria! Usa mi codigo " + referralCode + " y ambos recibimos $1.000 de descuento en tu primera compra. https://www.esenciaperfumeria.com.ar")} target="_blank" rel="noreferrer" style={{ ...S.btnOutline, textDecoration: "none", textAlign: "center", whiteSpace: "nowrap" }}>Compartir mi código</a>
+<a href={"https://api.whatsapp.com/send?text=" + encodeURIComponent("Te invito a comprar en Esencia Perfumeria! Usa mi codigo " + referralCode + " y ambos recibimos $1.000 de descuento en tu primera compra. https://www.esenciaperfumeria.com.ar")} target="_blank" rel="noreferrer" style={{ ...S.btnOutline, textDecoration: "none", textAlign: "center", whiteSpace: "nowrap" }}>Compartir mi código</a>
 ) : (
 <button style={{ ...S.btnOutline, whiteSpace: "nowrap" }} onClick={() => { setAccountMode("login"); setAccountError(""); setShowAccountModal(true); }}>Conseguir mi código</button>
 )}
@@ -6397,7 +6397,7 @@ return (
 <div style={{ background: "linear-gradient(135deg, #14311f, #0f0f0f)", border: "1px solid #25D366", borderRadius: "16px", padding: "30px 24px", textAlign: "center" }}>
 <div style={{ fontFamily: "'Playfair Display', serif", color: "#fff", fontSize: "clamp(20px,3.5vw,26px)", fontWeight: "700", marginBottom: "8px" }}>Sumate a la Lista VIP de WhatsApp</div>
 <p style={{ color: "#bdbdbd", maxWidth: 520, margin: "0 auto 18px" }}>Enterate primero de lanzamientos, stock nuevo y promos exclusivas, directo por WhatsApp. Sin spam, te escribimos solo cuando vale la pena.</p>
-<a href={`https://wa.me/2914261941?text=${encodeURIComponent("⭐ *LISTA VIP*\n" + WA_LINEA + "\nQuiero sumarme a la Lista VIP para enterarme de promos y novedades 💛")}`} target="_blank" rel="noreferrer" onClick={() => { try { if (window.fbq) window.fbq("track", "Lead"); if (window.gtag) window.gtag("event", "generate_lead"); } catch (e) {} }} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "13px 24px", fontSize: "15px", fontWeight: "700", borderRadius: "10px", background: "#25D366", color: "#fff", textDecoration: "none" }}>💬 Sumarme a la Lista VIP</a>
+<a href={`https://api.whatsapp.com/send?phone=5492914261941&text=${encodeURIComponent("⭐ *LISTA VIP*\n" + WA_LINEA + "\nQuiero sumarme a la Lista VIP para enterarme de promos y novedades 💛")}`} target="_blank" rel="noreferrer" onClick={() => { try { if (window.fbq) window.fbq("track", "Lead"); if (window.gtag) window.gtag("event", "generate_lead"); } catch (e) {} }} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "13px 24px", fontSize: "15px", fontWeight: "700", borderRadius: "10px", background: "#25D366", color: "#fff", textDecoration: "none" }}>💬 Sumarme a la Lista VIP</a>
 </div>
 </div>
 {selectedProduct && (
@@ -6658,7 +6658,7 @@ return pdpPhotos.length > 1 && (
 )}
 <button style={{ ...S.btnOutline, marginTop: 10, width: "100%" }} onClick={() => loadMyPoints(user.uid)} disabled={pointsLoading}>Actualizar puntos</button>
 </div>
-<div style={{ ...S.cartPointsBox, marginTop: 16 }}><p style={{ color: "#d4af37", fontWeight: 700, margin: 0 }}>Programa de Referidos</p><p style={{ color: "#bdbdbd", margin: "6px 0" }}>Invita a un amigo y ambos reciben $1.000 de descuento.</p><p style={{ color: "#bdbdbd", margin: "6px 0" }}>Tu codigo: <strong style={{ color: "#fff", letterSpacing: "1px" }}>{referralCode || "..."}</strong></p>{referralCredit > 0 && (<p style={{ color: "#d4af37", fontWeight: 700, margin: "6px 0" }}>Tenes {formatPrice(referralCredit)} de credito por referidos (se descuentan $1.000 por compra)</p>)}<a href={"https://wa.me/?text=" + encodeURIComponent("Te invito a comprar en Esencia Perfumeria! Usa mi codigo " + referralCode + " y ambos recibimos $1.000 de descuento en tu primera compra. https://www.esenciaperfumeria.com.ar")} target="_blank" rel="noreferrer" style={{ ...S.btnOutline, display: "block", textAlign: "center", textDecoration: "none", marginTop: 8 }}>Compartir mi codigo por WhatsApp</a></div>
+<div style={{ ...S.cartPointsBox, marginTop: 16 }}><p style={{ color: "#d4af37", fontWeight: 700, margin: 0 }}>Programa de Referidos</p><p style={{ color: "#bdbdbd", margin: "6px 0" }}>Invita a un amigo y ambos reciben $1.000 de descuento.</p><p style={{ color: "#bdbdbd", margin: "6px 0" }}>Tu codigo: <strong style={{ color: "#fff", letterSpacing: "1px" }}>{referralCode || "..."}</strong></p>{referralCredit > 0 && (<p style={{ color: "#d4af37", fontWeight: 700, margin: "6px 0" }}>Tenes {formatPrice(referralCredit)} de credito por referidos (se descuentan $1.000 por compra)</p>)}<a href={"https://api.whatsapp.com/send?text=" + encodeURIComponent("Te invito a comprar en Esencia Perfumeria! Usa mi codigo " + referralCode + " y ambos recibimos $1.000 de descuento en tu primera compra. https://www.esenciaperfumeria.com.ar")} target="_blank" rel="noreferrer" style={{ ...S.btnOutline, display: "block", textAlign: "center", textDecoration: "none", marginTop: 8 }}>Compartir mi codigo por WhatsApp</a></div>
 <button onClick={() => { handleLogout(); setShowAccountModal(false); }} style={{ ...S.btnGray, width: "100%", marginTop: 16 }}>Cerrar Sesion</button>
 </div>
 ) : (
@@ -6863,7 +6863,7 @@ return (
 <div style={{ background: "#2a2210", border: "1px solid #d4af37", borderRadius: "8px", padding: "12px 14px", marginBottom: "12px", color: "#f5d36b", fontSize: "13.5px", fontWeight: 700 }}>{"🖤 Ya tenés el " + CYBER.pct + "% de Black Friday aplicado en los precios (y " + CYBER.pct3 + "% si llevás " + CYBER.min3 + " perfumes). Es el único descuento activo hasta el 7/12: no se suman cupones, puntos ni referidos."}</div>
 ) : (
 <>
-<div style={S.cartPointsBox}>{user ? (<>{customerPoints !== null && (<div style={{ color: "#d4af37", fontSize: 13 }}>Tenes {customerPoints} puntos ({formatPrice(pointsToDiscount(customerPoints))} disponibles){pointsToDiscount(customerPoints) > 0 && (<label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, color: "#fff" }}><input type="checkbox" checked={redeemPoints} onChange={e => setRedeemPoints(e.target.checked)} />Usar mis puntos en este pedido</label>)}</div>)}<button style={{ ...S.btnOutline, width: "100%", marginTop: 8 }} onClick={() => loadMyPoints(user.uid)} disabled={pointsLoading}>{pointsLoading ? "Consultando..." : "Actualizar mis puntos"}</button>{referralCode && (<div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #2b2b2b" }}><p style={{ color: "#bdbdbd", fontSize: 12, margin: "0 0 4px" }}>Tu codigo de referido: <strong style={{ color: "#fff" }}>{referralCode}</strong></p><a href={"https://wa.me/?text=" + encodeURIComponent("Te invito a comprar en Esencia Perfumeria! Usa mi codigo " + referralCode + " y ambos recibimos $1.000 de descuento en tu primera compra. https://www.esenciaperfumeria.com.ar")} target="_blank" rel="noreferrer" style={{ color: "#d4af37", fontSize: 12, textDecoration: "underline" }}>Compartir con un amigo y ganar $1.000</a></div>)}</>) : (<button style={{ ...S.btnOutline, width: "100%" }} onClick={() => { setAccountMode("login"); setAccountError(""); setShowAccountModal(true); }}>Ingresa para sumar/usar puntos</button>)}</div>
+<div style={S.cartPointsBox}>{user ? (<>{customerPoints !== null && (<div style={{ color: "#d4af37", fontSize: 13 }}>Tenes {customerPoints} puntos ({formatPrice(pointsToDiscount(customerPoints))} disponibles){pointsToDiscount(customerPoints) > 0 && (<label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, color: "#fff" }}><input type="checkbox" checked={redeemPoints} onChange={e => setRedeemPoints(e.target.checked)} />Usar mis puntos en este pedido</label>)}</div>)}<button style={{ ...S.btnOutline, width: "100%", marginTop: 8 }} onClick={() => loadMyPoints(user.uid)} disabled={pointsLoading}>{pointsLoading ? "Consultando..." : "Actualizar mis puntos"}</button>{referralCode && (<div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #2b2b2b" }}><p style={{ color: "#bdbdbd", fontSize: 12, margin: "0 0 4px" }}>Tu codigo de referido: <strong style={{ color: "#fff" }}>{referralCode}</strong></p><a href={"https://api.whatsapp.com/send?text=" + encodeURIComponent("Te invito a comprar en Esencia Perfumeria! Usa mi codigo " + referralCode + " y ambos recibimos $1.000 de descuento en tu primera compra. https://www.esenciaperfumeria.com.ar")} target="_blank" rel="noreferrer" style={{ color: "#d4af37", fontSize: 12, textDecoration: "underline" }}>Compartir con un amigo y ganar $1.000</a></div>)}</>) : (<button style={{ ...S.btnOutline, width: "100%" }} onClick={() => { setAccountMode("login"); setAccountError(""); setShowAccountModal(true); }}>Ingresa para sumar/usar puntos</button>)}</div>
 <input type="text" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="Codigo de descuento (opcional)" style={{ width: "100%", padding: "10px", marginBottom: "4px", borderRadius: "6px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "14px", boxSizing: "border-box" }} />
 {promoCode.trim() && (cuponEval.motivo === null && cuponEval.cupon ? (
 <p style={{ color: "#9ddb9d", fontSize: "13px", margin: "0 0 12px" }}>✓ Cupon {cuponEval.cupon.id} aplicado: {formatPrice(cuponDiscount)} de descuento</p>
@@ -7080,7 +7080,7 @@ return (
 <div>
 <div style={S.footerHeading}>Ayuda</div>
 <a href="https://wa.me/2914261941" target="_blank" rel="noreferrer" style={S.footerLink}>Hacer un pedido por WhatsApp</a>
-<a href={"https://wa.me/2914261941?text=" + encodeURIComponent("📦 *CONSULTA SOBRE UN PEDIDO*\n" + WA_LINEA + "\nTengo una consulta sobre mi pedido.\n🔢 N° de pedido: \n\nGracias 🙏")} target="_blank" rel="noreferrer" style={S.footerLink}>Consultar sobre un pedido</a>
+<a href={"https://api.whatsapp.com/send?phone=5492914261941&text=" + encodeURIComponent("📦 *CONSULTA SOBRE UN PEDIDO*\n" + WA_LINEA + "\nTengo una consulta sobre mi pedido.\n🔢 N° de pedido: \n\nGracias 🙏")} target="_blank" rel="noreferrer" style={S.footerLink}>Consultar sobre un pedido</a>
 <a href="#" onClick={(e) => { e.preventDefault(); setAssistantOpen(true); }} style={S.footerLink}>Preguntas frecuentes</a>
 <a href="#advFilterSection" style={S.footerLink}>Encontra tu perfume ideal</a>
 <a href="/blog" onClick={(e) => { e.preventDefault(); setPage("blog"); window.history.pushState({}, "", "/blog"); window.scrollTo(0, 0); }} style={S.footerLink}>Blog</a>
