@@ -1515,13 +1515,17 @@ if (mpReturn === "success") {
 try {
 const pending = JSON.parse(localStorage.getItem("mpPedidoPendiente") || "null");
 if (pending) {
-let msg = "Hola! Quiero confirmar mi pedido (ya pague con Mercado Pago ✅): " + pending.cartUsed.map(i => getProductName(i) + " x" + i.qty + lineaConDisp(i)).join(", ") + resumenEncargoTxt(pending.cartUsed);
-msg += " - Nombre: " + pending.customerName;
-msg += " - Direccion de envio: " + pending.customerAddress;
-if (pending.promoCode) msg += " - Codigo promocional: " + pending.promoCode;
-if (pending.customerPhone) msg += " - Mi telefono: " + pending.customerPhone;
-if (pending.isGift) msg += " - Es un regalo" + (pending.giftMessage ? (": \"" + pending.giftMessage + "\"") : "") + (pending.hideGiftPrice ? " (IMPORTANTE: no mostrar el precio en el paquete)" : "") + (pending.giftWrap ? " - Con envoltorio de regalo (sin costo)" : "");
-msg += " - Pago realizado con Mercado Pago - Total: " + formatPrice(pending.totalAEnviar);
+let msg = "";
+msg = waPedido({
+  encabezado: "✅ *PEDIDO PAGADO* con Mercado Pago",
+  items: pending.cartUsed || [], precioDe: (i) => Number(i.precio) || 0,
+  datos: ["🙋 Nombre: " + pending.customerName, "📍 Dirección de envío: " + pending.customerAddress, pending.customerPhone ? "📱 Teléfono: " + pending.customerPhone : ""],
+  pago: ["💳 Mercado Pago (pago acreditado ✅)"],
+  regalo: waRegalo(pending),
+  descuentos: [pending.promoCode ? "🎟️ Código promocional: " + pending.promoCode : ""],
+  totalEtiqueta: "TOTAL PAGADO", total: formatPrice(pending.totalAEnviar),
+  aviso: waAvisoEncargo(pending.cartUsed),
+});
 // Registro del pedido: a esta pantalla solo se llega cuando Mercado Pago
 // aprobo el pago (auto_return: "approved" en la preferencia), asi que el
 // pedido se guarda como pagado.
@@ -1602,13 +1606,17 @@ if (statusName === "SUCCESS_PROCESSED") {
 try {
 fetch("/api/nave-confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId: pending.orderId, paymentRequestId: pending.paymentRequestId, env: naveEnv }) }).catch(() => {});
 } catch (e) {}
-let msg = "Hola! Quiero confirmar mi pedido (ya pague con Nave ✅): " + pending.cartUsed.map(i => getProductName(i) + " x" + i.qty + lineaConDisp(i)).join(", ") + resumenEncargoTxt(pending.cartUsed);
-msg += " - Nombre: " + pending.customerName;
-msg += " - Direccion de envio: " + pending.customerAddress;
-if (pending.promoCode) msg += " - Codigo promocional: " + pending.promoCode;
-if (pending.customerPhone) msg += " - Mi telefono: " + pending.customerPhone;
-if (pending.isGift) msg += " - Es un regalo" + (pending.giftMessage ? (": \"" + pending.giftMessage + "\"") : "") + (pending.hideGiftPrice ? " (IMPORTANTE: no mostrar el precio en el paquete)" : "") + (pending.giftWrap ? " - Con envoltorio de regalo (sin costo)" : "");
-msg += " - Pago realizado con Nave - Total: " + formatPrice(pending.totalAEnviar);
+let msg = "";
+msg = waPedido({
+  encabezado: "✅ *PEDIDO PAGADO* con Nave",
+  items: pending.cartUsed || [], precioDe: (i) => Number(i.precio) || 0,
+  datos: ["🙋 Nombre: " + pending.customerName, "📍 Dirección de envío: " + pending.customerAddress, pending.customerPhone ? "📱 Teléfono: " + pending.customerPhone : ""],
+  pago: ["💳 Nave (pago acreditado ✅)"],
+  regalo: waRegalo(pending),
+  descuentos: [pending.promoCode ? "🎟️ Código promocional: " + pending.promoCode : ""],
+  totalEtiqueta: "TOTAL PAGADO", total: formatPrice(pending.totalAEnviar),
+  aviso: waAvisoEncargo(pending.cartUsed),
+});
 // Registro del pedido: a esta pantalla solo se llega cuando confirmamos
 // contra la API de Nave que el pago esta aprobado (SUCCESS_PROCESSED).
 addDoc(collection(db, "pedidos"), {
@@ -3200,15 +3208,14 @@ setShowCart(true);
 return;
 }
 const orderId = "EP" + Date.now().toString(36).toUpperCase();
-let msg = "Hola! Quiero pedir (Pedido #" + orderId + "): " + cartUsed.map(i => getProductName(i) + " x" + i.qty + lineaConDisp(i)).join(", ") + resumenEncargoTxt(cartUsed);
-msg += " - Nombre: " + customerName.trim();
-msg += " - Direccion de envio: " + composeAddress();
-if (promoCode) msg += " - Codigo promocional: " + promoCode;
-msg += " - Mi telefono: " + customerPhone.trim();
-if (isGift) msg += " - Es un regalo" + (giftMessage.trim() ? (": \"" + giftMessage.trim() + "\"") : "") + (hideGiftPrice ? " (IMPORTANTE: no mostrar el precio en el paquete)" : "") + (giftWrap ? " - Con envoltorio de regalo (sin costo)" : "");
-if (paymentMethod === "transferencia") msg += " - Pago por transferencia bancaria (ya envio el comprobante por este chat)";
-else if (paymentMethod === "efectivo") msg += " - Pago en efectivo al momento de la entrega";
-if (cartUsed.some(esGiftCard)) msg += " - 🎁 Incluye Gift Card (coordinar la entrega de la tarjeta)";
+let msg = "";
+const wxDesc = [];
+const wxPuntos = [];
+const wxNotas = [];
+const wxBenef = [];
+const wxPago = paymentMethod === "transferencia" ? ["🏦 Transferencia bancaria", "📎 Te envío el comprobante por este chat"] : paymentMethod === "efectivo" ? ["💵 Efectivo al momento de la entrega"] : [];
+if (promoCode) wxDesc.push("🎟️ Código promocional: " + promoCode);
+if (cartUsed.some(esGiftCard)) wxNotas.push("🎁 Incluye Gift Card (coordinar la entrega de la tarjeta)");
 let usedDiscount = 0;
 const decantLinesUsed = cartUsed.filter(i => i.isDecant);
 const decantComboCountUsed = new Set(decantLinesUsed.map(i => i.id.split("_decant")[0])).size;
@@ -3217,7 +3224,7 @@ const decantComboSubtotalUsed = decantLinesUsed.reduce((acc, i) => acc + (Number
 const decantComboDiscountUsed = Math.round(decantComboSubtotalUsed * DECANT_COMBO_DISCOUNT_PCT);
 if (decantComboDiscountUsed > 0) {
 usedDiscount += decantComboDiscountUsed;
-msg += " - Set de " + decantComboCountUsed + " decants distintos: " + Math.round(DECANT_COMBO_DISCOUNT_PCT * 100) + "% OFF ($" + decantComboDiscountUsed.toLocaleString("es-CL") + ")";
+wxDesc.push("• Set de " + decantComboCountUsed + " decants distintos: " + Math.round(DECANT_COMBO_DISCOUNT_PCT * 100) + "% OFF (" + formatPrice(decantComboDiscountUsed) + ")");
 }
 }
 const perfumeLinesUsed = cartUsed.filter(i => !i.isDecant && !i.isCombo);
@@ -3229,15 +3236,15 @@ const perfumeSubtotalUsed = perfumeLinesUsed.reduce((acc, i) => acc + (Number(i.
 const perfumeComboDiscountUsed = Math.round(perfumeSubtotalUsed * perfumePctUsed / 100);
 if (perfumeComboDiscountUsed > 0) {
 usedDiscount += perfumeComboDiscountUsed;
-msg += " - Combo de " + perfumeQtyUsed + " perfumes: " + Math.round(perfumePctUsed) + "% OFF ($" + perfumeComboDiscountUsed.toLocaleString("es-CL") + ")";
+wxDesc.push("• Combo de " + perfumeQtyUsed + " perfumes: " + Math.round(perfumePctUsed) + "% OFF (" + formatPrice(perfumeComboDiscountUsed) + ")");
 }
 }
 const cyberUsadoWa = cyberDescuentoDe(cartUsed);
-if (cyberUsadoWa > 0) { usedDiscount += cyberUsadoWa; msg += " - Descuento Black Friday " + cyberPctDe(cartUsed) + "%: " + formatPrice(cyberUsadoWa) + " (ya incluido en el total)"; }
+if (cyberUsadoWa > 0) { usedDiscount += cyberUsadoWa; wxDesc.push("🔥 Black Friday " + cyberPctDe(cartUsed) + "%: " + formatPrice(cyberUsadoWa) + " (ya incluido en el total)"); }
 const cuponUsado = evalCupon(promoCode, totalCartUsed);
 if (cuponUsado.discount > 0) {
 usedDiscount += cuponUsado.discount;
-msg += " - Cupon " + cuponUsado.cupon.id + ": " + formatPrice(cuponUsado.discount) + " de descuento";
+wxDesc.push("• Cupón " + cuponUsado.cupon.id + ": " + formatPrice(cuponUsado.discount) + " de descuento");
 }
 const referralCodeEntered = referralInput.trim().toUpperCase();
 let referralUsedThisOrder = false;
@@ -3249,7 +3256,7 @@ if (refSnap.exists()) {
 referralUsedThisOrder = true;
 referrerUidFound = refSnap.data().uid;
 usedDiscount += 1000;
-msg += " - Codigo de referido: " + referralCodeEntered + " ($1.000 de descuento por programa de referidos)";
+wxDesc.push("• Código de referido " + referralCodeEntered + ": $1.000 de descuento");
 }
 } catch (e) { console.error("REFERRAL_CHECK_ERROR", e); }
 }
@@ -3257,7 +3264,7 @@ let usedReferralCredit = 0;
 if (!referralUsedThisOrder && redeemReferralCredit && referralCredit > 0 && !cyberSolo()) {
 usedReferralCredit = Math.min(1000, referralCredit);
 usedDiscount += usedReferralCredit;
-msg += " - Usa credito de referidos ($" + usedReferralCredit.toLocaleString("es-CL") + " de descuento)";
+wxDesc.push("• Crédito de referidos: " + formatPrice(usedReferralCredit) + " de descuento");
 }
 if (user) {
 try {
@@ -3270,7 +3277,7 @@ const usedRedeem = Math.min(Math.floor(current / 300) * 300, redeemableNow);
 if (usedRedeem > 0) {
 updated -= usedRedeem;
 usedDiscount += pointsToDiscount(usedRedeem);
-msg += " - Canjea " + usedRedeem + " puntos ($" + pointsToDiscount(usedRedeem).toLocaleString("es-CL") + " de descuento)";
+wxPuntos.push("• Canjeo " + usedRedeem + " puntos (" + formatPrice(pointsToDiscount(usedRedeem)) + " de descuento)");
 }
 }
 const totalConDescuento = Math.max(totalCartUsed - usedDiscount, 0);
@@ -3280,7 +3287,7 @@ updated += earned;
 // poder mandar despues un recordatorio de "te queda credito sin usar" desde
 // el panel de administracion, sin pedirle nada extra al cliente.
 await setDoc(ref, { email: user.email, puntos: updated, nombre: customerName.trim(), telefono: customerPhone.trim() || null }, { merge: true });
-msg += " - Suma " + earned + " puntos nuevos (total: " + updated + " puntos)";
+wxPuntos.push("• Suma " + earned + " puntos nuevos (total: " + updated + " puntos)");
 setCustomerPoints(updated);
 } catch (e) {
 console.error("PUNTOS_CHECKOUT_ERROR", e);
@@ -3307,15 +3314,24 @@ const baseTransf = Math.max(totalCartUsed - usedDiscount - giftSubUsed, 0);
 transferUsado = Math.round(baseTransf * TRANSFERENCIA_PCT / 100);
 if (transferUsado > 0) {
 usedDiscount += transferUsado;
-msg += " - Descuento " + TRANSFERENCIA_PCT + "% por pagar con " + (paymentMethod === "transferencia" ? "transferencia" : "efectivo") + ": " + formatPrice(transferUsado) + " (ya incluido en el total)";
+wxDesc.push("💸 " + TRANSFERENCIA_PCT + "% por pagar con " + (paymentMethod === "transferencia" ? "transferencia" : "efectivo") + ": " + formatPrice(transferUsado) + " (ya incluido en el total)");
 }
 }
 const totalAEnviar = Math.max(totalCartUsed - usedDiscount, 0);
 // Neceser y envio gratis se miden antes del descuento por transferencia/efectivo, para no penalizar ese medio de pago.
 const totalBeneficios = totalAEnviar + transferUsado;
-msg += " - Total: " + formatPrice(totalAEnviar);
-if (totalBeneficios >= NECESER_THRESHOLD) msg += " - 🎁 Corresponde neceser de regalo (el total del pedido llega a " + formatPrice(NECESER_THRESHOLD) + ")";
-if (totalBeneficios >= ENVIO_GRATIS_PAIS || cartUsed.some(i => i.isCombo && i.envioGratis)) msg += " - 🚚 Corresponde envío gratis a todo el país";
+if (totalBeneficios >= NECESER_THRESHOLD) wxBenef.push("🎁 Corresponde neceser de regalo (el total llega a " + formatPrice(NECESER_THRESHOLD) + ")");
+if (totalBeneficios >= ENVIO_GRATIS_PAIS || cartUsed.some(i => i.isCombo && i.envioGratis)) wxBenef.push("🚚 Corresponde envío gratis a todo el país");
+msg = waPedido({
+  encabezado: "🛍️ *NUEVO PEDIDO* · #" + orderId,
+  items: cartUsed, precioDe: (i) => Number(i.precio) || 0,
+  datos: ["🙋 Nombre: " + customerName.trim(), "📍 Dirección de envío: " + composeAddress(), "📱 Teléfono: " + customerPhone.trim()],
+  pago: wxPago,
+  regalo: waRegalo({ isGift, giftMessage: giftMessage.trim(), hideGiftPrice, giftWrap }),
+  descuentos: wxDesc, puntos: wxPuntos, notas: wxNotas,
+  total: formatPrice(totalAEnviar), beneficios: wxBenef,
+  aviso: waAvisoEncargo(cartUsed),
+});
 // Registro del pedido para el panel de administracion. No confirma que la
 // transferencia o el efectivo se hayan cobrado de verdad (eso lo coordina el
 // negocio por WhatsApp); solo deja constancia de que el pedido se mando.
@@ -3384,6 +3400,37 @@ return "$" + n.toLocaleString("es-CL");
 };
 
 const getProductName = (p) => p.nombre || p.name || p.title || "Producto";
+// ---------- Mensajes de WhatsApp ordenados: secciones, negritas (*...*) y emojis ----------
+const WA_LINEA = "━━━━━━━━━━━━━━━";
+const waDias = (t) => String(t || "").replace(/dias habiles/g, "días hábiles");
+const waDisp = (i) => { const t = dispTextoItem(i); if (!t) return ""; return (t.startsWith("POR ENCARGO") ? "⏳ " : "✅ ") + waDias(t); };
+const waLineasProductos = (items, precioDe) => (items || []).map(i => "• " + i.qty + " x " + getProductName(i) + (precioDe ? " — " + formatPrice(precioDe(i) * i.qty) : "") + (waDisp(i) ? "\n   " + waDisp(i) : "")).join("\n");
+const waAvisoEncargo = (items) => {
+  const dias = (items || []).filter(i => dispTextoItem(i).startsWith("POR ENCARGO")).map(i => i.isCombo ? Number(i.comboPedidoDias) : diasEncargo(i));
+  return dias.length ? "⏳ *Atención:* este pedido tiene productos *POR ENCARGO* (demoran hasta " + Math.max(...dias) + " días hábiles). Los que dicen ✅ EN STOCK están disponibles ya." : "";
+};
+const waBloque = (titulo, lineas) => { const l = (lineas || []).filter(Boolean); return l.length ? titulo + "\n" + l.join("\n") : ""; };
+const waUnir = (bloques) => bloques.filter(Boolean).join("\n\n");
+const waRegalo = (g) => (g && g.isGift) ? ["💝 Es un regalo", g.giftMessage ? "💌 Mensaje: \"" + g.giftMessage + "\"" : "", g.hideGiftPrice ? "🙈 *No mostrar el precio en el paquete*" : "", g.giftWrap ? "🎀 Con envoltorio de regalo (sin costo)" : ""] : [];
+const waPedido = ({ encabezado, items, precioDe, datos, pago, regalo, descuentos, puntos, notas, totalEtiqueta, total, beneficios, aviso }) => waUnir([
+  encabezado + "\n" + WA_LINEA,
+  waBloque("📦 *PRODUCTOS*", [waLineasProductos(items, precioDe)]),
+  waBloque("👤 *MIS DATOS*", datos),
+  waBloque("💳 *FORMA DE PAGO*", pago),
+  waBloque("🎁 *REGALO*", regalo),
+  waBloque("🏷️ *DESCUENTOS*", descuentos),
+  waBloque("⭐ *PUNTOS*", puntos),
+  waBloque("📝 *NOTAS*", notas),
+  total ? waBloque("💰 *" + (totalEtiqueta || "TOTAL A PAGAR") + ": " + total + "*", beneficios) : "",
+  aviso,
+  WA_LINEA + "\n¡Gracias por elegir Esencia Perfumería! 💛",
+]);
+const waConsulta = ({ titulo, nombre, bloques, cierre }) => waUnir([
+  titulo + "\n" + WA_LINEA,
+  "🙋 Soy *" + nombre + "*",
+  ...(bloques || []),
+  cierre,
+]);
 const getProductPrice = (p) => p.precio || p.price || 0;
 // Link de WhatsApp con el carrito actual ya redactado: para quien prefiere
 // consultar antes de completar nombre/direccion, o directamente prefiere
@@ -3392,8 +3439,11 @@ const getProductPrice = (p) => p.precio || p.price || 0;
 // armado con todos los datos); este es un atajo mas informal, disponible
 // apenas hay productos en el carrito.
 const buildCartWhatsAppUrl = (nombre) => {
-  const lineas = cart.map(i => `- ${i.qty}x ${getProductName(i)} (${formatPrice(priceCyber(i, getProductPrice(i)))})${lineaConDisp(i)}`).join("\n");
-  const msg = `Hola! Soy ${nombre || "un cliente"}. Te consulto por estos productos de mi carrito:\n${lineas}\nTotal: ${formatPrice(totalCart - cyberDescuentoDe(cart))}`;
+  const msg = waConsulta({
+    titulo: "💬 *CONSULTA DE MI CARRITO*", nombre: nombre || "un cliente",
+    bloques: [waBloque("🛒 *PRODUCTOS*", [waLineasProductos(cart, (i) => Number(priceCyber(i, getProductPrice(i))) || 0)]), "💰 *Total: " + formatPrice(totalCart - cyberDescuentoDe(cart)) + "*"],
+    cierre: "¿Me ayudan a cerrar el pedido? 🙏",
+  });
   return "https://wa.me/2914261941?text=" + encodeURIComponent(msg);
 };
 // Consultas por WhatsApp: antes de abrir el chat pedimos al menos el nombre y dejamos
@@ -3419,16 +3469,27 @@ const enviarConsulta = async () => {
   if (esGeneral) {
     items = [];
     total = 0;
-    msg = `Hola! Soy ${nombre}. Vi el Black Friday (${CYBER.pct}% OFF en toda la tienda y ${CYBER.pct3}% llevando ${CYBER.min3} perfumes) y quiero que me ayuden a elegir un perfume.`;
+    msg = waConsulta({
+      titulo: "💬 *CONSULTA*", nombre,
+      bloques: [cyberOn ? "🔥 Vi el Black Friday (" + CYBER.pct + "% OFF en toda la tienda y " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes)." : ""],
+      cierre: "Quiero que me ayuden a elegir un perfume 🙏",
+    });
   } else if (esCarrito) {
     items = cart.map(i => ({ id: i.id, nombre: getProductName(i), qty: i.qty, precio: Number(priceCyber(i, getProductPrice(i))) || 0, disp: dispTextoItem(i) }));
     total = totalCart - cyberDescuentoDe(cart);
-    const lineas = cart.map(i => `- ${i.qty}x ${getProductName(i)} (${formatPrice(priceCyber(i, getProductPrice(i)))})${lineaConDisp(i)}`).join("\n");
-    msg = `Hola! Soy ${nombre}. Te consulto por estos productos de mi carrito:\n${lineas}\nTotal: ${formatPrice(total)}`;
+    msg = waConsulta({
+      titulo: "💬 *CONSULTA DE MI CARRITO*", nombre,
+      bloques: [waBloque("🛒 *PRODUCTOS*", [waLineasProductos(cart, (i) => Number(priceCyber(i, getProductPrice(i))) || 0)]), "💰 *Total: " + formatPrice(total) + "*"],
+      cierre: "¿Me ayudan a cerrar el pedido? 🙏",
+    });
   } else {
     items = [{ id: prod.id, nombre: getProductName(prod), qty: 1, precio: Number(priceCyber(prod, getProductPrice(prod))) || 0, disp: dispTextoItem(prod) }];
     total = Number(priceCyber(prod, getProductPrice(prod))) || 0;
-    msg = `Hola! Soy ${nombre}. Quiero consultar sobre: ${getProductName(prod)}${lineaConDisp(prod)}`;
+    msg = waConsulta({
+      titulo: "💬 *CONSULTA POR UN PERFUME*", nombre,
+      bloques: [waBloque("🧴 *PRODUCTO*", [waLineasProductos([{ ...prod, qty: 1 }], (i) => Number(priceCyber(i, getProductPrice(i))) || 0)])],
+      cierre: "¿Me pueden dar más información? 🙏",
+    });
   }
   const tel = consultaTelefono.trim();
   try { localStorage.setItem("nombreEsencia", nombre); if (tel) localStorage.setItem("telefonoEsencia", tel); } catch {}
@@ -6146,7 +6207,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 <div style={{ color: "#fff", fontWeight: 700, fontSize: "15px", marginBottom: "6px" }}>No encontramos “{searchQuery.trim()}” en el catálogo</div>
 <div style={{ color: "#bdbdbd", fontSize: "13.5px", marginBottom: "14px" }}>Probá con otra palabra (la marca o parte del nombre) o escribinos: si no lo tenemos, lo conseguimos.</div>
 <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-<a href={"https://wa.me/2914261941?text=" + encodeURIComponent("Hola! Estoy buscando este perfume: " + searchQuery.trim())} target="_blank" rel="noopener noreferrer" style={{ ...S.btn, textDecoration: "none", display: "inline-block", padding: "10px 18px" }}>Pedirlo por WhatsApp</a>
+<a href={"https://wa.me/2914261941?text=" + encodeURIComponent("🔎 *BÚSQUEDA DE PERFUME*\n" + WA_LINEA + "\nEstoy buscando: *" + searchQuery.trim() + "*\n\n¿Lo pueden conseguir? 🙏")} target="_blank" rel="noopener noreferrer" style={{ ...S.btn, textDecoration: "none", display: "inline-block", padding: "10px 18px" }}>Pedirlo por WhatsApp</a>
 <button onClick={() => setSearchQuery("")} style={{ ...S.btnOutline, padding: "10px 18px" }}>Ver todo el catálogo</button>
 </div>
 </div>
@@ -6336,7 +6397,7 @@ return (
 <div style={{ background: "linear-gradient(135deg, #14311f, #0f0f0f)", border: "1px solid #25D366", borderRadius: "16px", padding: "30px 24px", textAlign: "center" }}>
 <div style={{ fontFamily: "'Playfair Display', serif", color: "#fff", fontSize: "clamp(20px,3.5vw,26px)", fontWeight: "700", marginBottom: "8px" }}>Sumate a la Lista VIP de WhatsApp</div>
 <p style={{ color: "#bdbdbd", maxWidth: 520, margin: "0 auto 18px" }}>Enterate primero de lanzamientos, stock nuevo y promos exclusivas, directo por WhatsApp. Sin spam, te escribimos solo cuando vale la pena.</p>
-<a href={`https://wa.me/2914261941?text=${encodeURIComponent("Hola! Quiero sumarme a la Lista VIP para enterarme de promos y novedades")}`} target="_blank" rel="noreferrer" onClick={() => { try { if (window.fbq) window.fbq("track", "Lead"); if (window.gtag) window.gtag("event", "generate_lead"); } catch (e) {} }} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "13px 24px", fontSize: "15px", fontWeight: "700", borderRadius: "10px", background: "#25D366", color: "#fff", textDecoration: "none" }}>💬 Sumarme a la Lista VIP</a>
+<a href={`https://wa.me/2914261941?text=${encodeURIComponent("⭐ *LISTA VIP*\n" + WA_LINEA + "\nQuiero sumarme a la Lista VIP para enterarme de promos y novedades 💛")}`} target="_blank" rel="noreferrer" onClick={() => { try { if (window.fbq) window.fbq("track", "Lead"); if (window.gtag) window.gtag("event", "generate_lead"); } catch (e) {} }} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "13px 24px", fontSize: "15px", fontWeight: "700", borderRadius: "10px", background: "#25D366", color: "#fff", textDecoration: "none" }}>💬 Sumarme a la Lista VIP</a>
 </div>
 </div>
 {selectedProduct && (
@@ -7019,7 +7080,7 @@ return (
 <div>
 <div style={S.footerHeading}>Ayuda</div>
 <a href="https://wa.me/2914261941" target="_blank" rel="noreferrer" style={S.footerLink}>Hacer un pedido por WhatsApp</a>
-<a href="https://wa.me/2914261941?text=Hola!%20Tengo%20una%20consulta%20sobre%20un%20pedido" target="_blank" rel="noreferrer" style={S.footerLink}>Consultar sobre un pedido</a>
+<a href={"https://wa.me/2914261941?text=" + encodeURIComponent("📦 *CONSULTA SOBRE UN PEDIDO*\n" + WA_LINEA + "\nTengo una consulta sobre mi pedido.\n🔢 N° de pedido: \n\nGracias 🙏")} target="_blank" rel="noreferrer" style={S.footerLink}>Consultar sobre un pedido</a>
 <a href="#" onClick={(e) => { e.preventDefault(); setAssistantOpen(true); }} style={S.footerLink}>Preguntas frecuentes</a>
 <a href="#advFilterSection" style={S.footerLink}>Encontra tu perfume ideal</a>
 <a href="/blog" onClick={(e) => { e.preventDefault(); setPage("blog"); window.history.pushState({}, "", "/blog"); window.scrollTo(0, 0); }} style={S.footerLink}>Blog</a>
