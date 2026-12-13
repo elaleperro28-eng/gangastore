@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+  import { useState, useEffect, useRef, useMemo } from "react";
 import { initializeApp } from "firebase/app";
 import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, getDoc, setDoc, where, getDocs, limit } from "firebase/firestore";
 
@@ -555,7 +555,7 @@ const composeAddress = () => {
   return addr;
 };
 const [isGift, setIsGift] = useState(false); const [giftMessage, setGiftMessage] = useState(""); const [hideGiftPrice, setHideGiftPrice] = useState(false); const [giftWrap, setGiftWrap] = useState(false);
-const [paymentMethod, setPaymentMethod] = useState(() => { try { const g = localStorage.getItem("pagoEsencia"); return (g === "transferencia" || g === "efectivo" || (g === "nave" && NAVE_ENABLED)) ? g : "transferencia"; } catch { return "transferencia"; } }); const [paymentTouched, setPaymentTouched] = useState(() => { try { return !!localStorage.getItem("pagoEsencia"); } catch { return false; } }); const [showBenefits, setShowBenefits] = useState(false); const formStartedRef = useRef(false); // "transferencia" | "efectivo" - obligatorio elegir antes de pedir por WhatsApp
+const [paymentMethod, setPaymentMethod] = useState(() => { try { const g = localStorage.getItem("pagoEsencia"); return (g === "transferencia" || g === "efectivo" || (g === "nave" && NAVE_ENABLED)) ? g : "transferencia"; } catch { return "transferencia"; } }); const [paymentTouched, setPaymentTouched] = useState(() => { try { return !!localStorage.getItem("pagoEsencia"); } catch { return false; } }); const [showBenefits, setShowBenefits] = useState(false); const formStartedRef = useRef(false); const [quickSheet, setQuickSheet] = useState(null); const [quickSheetError, setQuickSheetError] = useState(""); // "transferencia" | "efectivo" - obligatorio elegir antes de pedir por WhatsApp
 const [showQuiz, setShowQuiz] = useState(false);
 const [quizStep, setQuizStep] = useState(0);
 const [quizAnswers, setQuizAnswers] = useState({ genero: "", ocasion: "", aroma: "", tipo: "" });
@@ -2989,11 +2989,29 @@ return [...cart, { ...product, qty: 1 }];
 setCart(newCart);
 setSelectedProduct(null);
 if (!customerName.trim() || !customerStreet.trim() || !customerLocality.trim() || customerPhone.replace(/\D/g, "").length < 8 || !paymentTouched) {
-setShowCart(true);
+trackEv("quick_sheet_open", { item_id: product.id });
+setQuickSheetError("");
+setQuickSheet({ at: Date.now() });
 return;
 }
 trackEv("quick_buy_checkout", { value: newCart.reduce((a, i) => a + (Number(i.precio) || 0) * i.qty, 0) });
 handleCheckout(newCart);
+};
+
+// Hoja corta "Termina tu pedido" (Comprar Ahora cuando faltan datos): pide solo
+// lo imprescindible y manda el pedido sin pasar por el carrito completo.
+const confirmarQuickSheet = () => {
+const falta = !customerName.trim() ? "nombre" : !customerStreet.trim() ? "calle" : !customerLocality.trim() ? "localidad" : customerPhone.replace(/\D/g, "").length < 8 ? "telefono" : null;
+if (falta) {
+setQuickSheetError(falta === "telefono" ? "Ingresa un telefono de contacto valido (minimo 8 numeros)." : "Completa tu nombre, direccion y localidad para coordinar la entrega.");
+trackEv("checkout_validation_error", { campo: falta, origen: "quick_sheet" });
+return;
+}
+setQuickSheetError("");
+choosePayment(paymentMethod);
+setQuickSheet(null);
+trackEv("quick_buy_checkout", { value: cart.reduce((a, i) => a + (Number(i.precio) || 0) * i.qty, 0), origen: "quick_sheet" });
+handleCheckout(cart);
 };
 
 // Arma el pedido y lo manda a pagar de verdad a Mercado Pago (Checkout Pro):
@@ -5861,6 +5879,30 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </div>
 )}
 {navidadOn && <XmasLights extra="gs-xm-lights-a" />}
+{!productsLoading && (() => {
+const tops = masVendidoCandidatos.filter(p => masVendidoTopIds.has(p.id) && Number(getProductPrice(p)) > 0);
+if (!tops.length) return null;
+return (
+<div style={{ ...S.section, paddingTop: "14px", paddingBottom: "2px", scrollMarginTop: "130px" }} id="masPedidos">
+<style>{`.gs-top-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none}.gs-top-track::-webkit-scrollbar{display:none}.gs-top-card{flex:0 0 152px;scroll-snap-align:start;background:#1a1a1a;border:1px solid #2b2b2b;border-radius:12px;padding:8px;display:flex;flex-direction:column;text-decoration:none;color:inherit}.gs-top-card img{width:100%;height:132px;object-fit:contain;background:#fff;border-radius:8px}.gs-top-name{font-size:12.5px;line-height:1.3;color:#fff;margin:8px 0 4px;min-height:32px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.gs-top-price{color:#d4af37;font-weight:800;font-size:14px}.gs-top-transf{color:#9ddb9d;font-size:11px;margin:2px 0 8px;min-height:15px}`}</style>
+<div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "8px", marginBottom: "6px" }}>
+<div style={{ color: "#d4af37", fontWeight: 800, fontSize: "18px", fontFamily: "'Playfair Display', serif" }}>⭐ Los más pedidos</div>
+<button type="button" onClick={() => { setFilter("perfumes"); setTimeout(() => document.getElementById("productsSection")?.scrollIntoView({ behavior: "smooth" }), 60); }} style={{ background: "none", border: "none", color: "#bdbdbd", fontSize: "13px", textDecoration: "underline", cursor: "pointer" }}>Ver todos</button>
+</div>
+<div className="gs-top-track">
+{tops.map(p => (
+<a key={p.id} className="gs-top-card" href={productUrl(p)} onClick={(e) => { e.preventDefault(); trackEv("top_strip_click", { item_id: p.id }); setSelectedProduct(p); }}>
+<img src={optimizeImg(getProductImage(p), "t")} alt={getProductName(p)} loading="lazy" decoding="async" />
+<div className="gs-top-name">{getProductName(p)}</div>
+<div className="gs-top-price">{formatPrice(priceCyber(p, getProductPrice(p)))}</div>
+<div className="gs-top-transf">{!cyberOn ? "💸 " + formatPrice(Math.round(getProductPrice(p) * (100 - TRANSFERENCIA_PCT) / 100)) + " con transf." : ""}</div>
+<button type="button" className="add-cart-btn" style={{ ...S.btnOutline, width: "100%", marginTop: "auto", padding: "8px", fontSize: "12px" }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); trackEv("top_strip_add", { item_id: p.id }); addToCart(p); }}>+ Agregar</button>
+</a>
+))}
+</div>
+</div>
+);
+})()}
 {navidadOn && !productsLoading && (
 <div style={{ ...S.section, paddingTop: "18px", paddingBottom: "6px", scrollMarginTop: "130px" }} id="regalosNavidad">
 <div style={{ background: "linear-gradient(135deg, #2a0a10, #4a1220 55%, #2a0a10)", border: "1px solid #d4af37", borderRadius: "16px", padding: "22px 16px", textAlign: "center" }}>
@@ -6854,6 +6896,32 @@ return (
 <button onClick={() => setWelcomePopupOpen(false)} style={{ background: "none", border: "none", color: "#7a7a7a", fontSize: "12px", cursor: "pointer", marginTop: "12px" }}>No, gracias</button>
 </>
 )}
+</div>
+</div>
+)}
+{quickSheet && (
+<div onClick={() => setQuickSheet(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.72)", zIndex: 300, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+<div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", background: "#0f0f0f", borderTop: "2px solid #d4af37", borderRadius: "16px 16px 0 0", padding: "16px 16px 20px", maxHeight: "92vh", overflowY: "auto", boxSizing: "border-box" }}>
+<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+<div style={{ color: "#d4af37", fontWeight: 800, fontSize: "18px" }}>⚡ Terminá tu pedido</div>
+<button type="button" onClick={() => setQuickSheet(null)} aria-label="Cerrar" style={{ background: "none", border: "none", color: "#bdbdbd", fontSize: "22px", cursor: "pointer", lineHeight: 1 }}>×</button>
+</div>
+<div style={{ background: "#1a1a1a", border: "1px solid #2b2b2b", borderRadius: "8px", padding: "10px 12px", marginBottom: "12px", fontSize: "13px", color: "#e8ddc0" }}>
+{cart.map(i => (<div key={i.id} style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}><span>{getProductName(i)}{i.qty > 1 ? " x" + i.qty : ""}</span><span style={{ color: "#bdbdbd", whiteSpace: "nowrap" }}>{getProductDisp(i) === "pedido" ? "⏳ POR ENCARGO" : "✔ EN STOCK"}</span></div>))}
+<div style={{ marginTop: "8px", paddingTop: "8px", borderTop: "1px solid #2b2b2b", fontWeight: 800, color: "#fff", fontSize: "16px" }}>Total: {formatPrice(totalAPagar)}{transfDiscount > 0 && <span style={{ color: "#9ddb9d", fontSize: "12px", fontWeight: 600, display: "block" }}>incluye {TRANSFERENCIA_PCT}% OFF por pagar con {paymentMethod === "transferencia" ? "transferencia" : "efectivo"}</span>}</div>
+</div>
+<input type="text" onFocus={trackFormStart} placeholder="Nombre y apellido *" value={customerName} onChange={(e) => { setCustomerName(e.target.value); setQuickSheetError(""); }} style={{ width: "100%", padding: "12px", marginBottom: "8px", borderRadius: "8px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "16px", boxSizing: "border-box" }} />
+<input type="tel" inputMode="tel" onFocus={trackFormStart} placeholder="Tu WhatsApp *" value={customerPhone} onChange={(e) => { setCustomerPhone(e.target.value); setQuickSheetError(""); }} style={{ width: "100%", padding: "12px", marginBottom: "8px", borderRadius: "8px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "16px", boxSizing: "border-box" }} />
+<input type="text" onFocus={trackFormStart} placeholder="Calle y numero *" value={customerStreet} onChange={(e) => { setCustomerStreet(e.target.value); setQuickSheetError(""); }} style={{ width: "100%", padding: "12px", marginBottom: "8px", borderRadius: "8px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "16px", boxSizing: "border-box" }} />
+<input type="text" onFocus={trackFormStart} placeholder="Barrio o localidad *" value={customerLocality} onChange={(e) => { setCustomerLocality(e.target.value); setQuickSheetError(""); }} style={{ width: "100%", padding: "12px", marginBottom: "8px", borderRadius: "8px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "16px", boxSizing: "border-box" }} />
+<div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "10px" }}>
+{[["transferencia", "🏦 Transferencia" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")], ["efectivo", "💵 Efectivo" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")]].concat(NAVE_ENABLED ? [["nave", "💳 Cuotas (Nave)"]] : []).map(([k, l]) => (
+<button key={k} type="button" onClick={() => choosePayment(k)} style={{ flex: "1 1 140px", padding: "10px", borderRadius: "8px", fontSize: "13px", fontWeight: 700, cursor: "pointer", background: paymentMethod === k ? "rgba(212,175,55,0.15)" : "#1a1a1a", border: "1px solid " + (paymentMethod === k ? "#d4af37" : "#2b2b2b"), color: paymentMethod === k ? "#f5e3a1" : "#e8ddc0" }}>{l}</button>
+))}
+</div>
+{quickSheetError && <p style={{ color: "#e57373", fontSize: 13, margin: "0 0 8px" }}>{quickSheetError}</p>}
+<button type="button" onClick={confirmarQuickSheet} style={{ ...S.btn, display: "block", width: "100%", border: "none", textAlign: "center", padding: "14px", cursor: "pointer", fontSize: "15px" }}>{paymentMethod === "nave" ? "Pagar con Nave" : "Pedir por WhatsApp"} · {formatPrice(totalAPagar)}</button>
+<button type="button" onClick={() => { setQuickSheet(null); setShowCart(true); }} style={{ display: "block", margin: "12px auto 0", background: "none", border: "none", color: "#bdbdbd", fontSize: "13px", textDecoration: "underline", cursor: "pointer" }}>Ver carrito completo</button>
 </div>
 </div>
 )}
