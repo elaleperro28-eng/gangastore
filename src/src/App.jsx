@@ -3459,7 +3459,7 @@ const waPedido = ({ encabezado, items, precioDe, datos, pago, regalo, descuentos
   waBloque("🏷️ *DESCUENTOS*", descuentos),
   waBloque("⭐ *PUNTOS*", puntos),
   waBloque("📝 *NOTAS*", notas),
-  total ? waBloque("💰 *" + (totalEtiqueta || "TOTAL A PAGAR") + ": " + total + "*", beneficios) : "",
+  total ? ["💰 *" + (totalEtiqueta || "TOTAL A PAGAR") + ": " + total + "*", ...(beneficios || []).filter(Boolean)].join("\n") : "",
   aviso,
   WA_LINEA + "\n¡Gracias por elegir Esencia Perfumería! 💛",
 ]);
