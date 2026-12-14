@@ -856,6 +856,44 @@ const irAlErrorDelCarrito = () => {
 useEffect(() => { if (promoCode.trim() || referralInput.trim() || isGift || (user && customerPoints > 0)) setShowBenefits(true); }, [promoCode, referralInput, isGift, user, customerPoints]);
 useEffect(() => { if (showCart) trackEv("cart_open", { items: cart.reduce((a, i) => a + i.qty, 0) }); }, [showCart]);
 
+// Actualizacion automatica: una pestana abierta hace horas sigue con el codigo viejo. Al volver a la
+// pestana se compara el archivo principal publicado con el que esta corriendo; si hay uno nuevo se
+// recarga sola (el carrito y los datos quedan guardados en el celular). Si el cliente esta en pleno
+// carrito, consulta o pedido, no se lo interrumpe: aparece un aviso con boton "Actualizar".
+const [hayVersionNueva, setHayVersionNueva] = useState(false);
+const ocupadoRef = useRef(false);
+ocupadoRef.current = !!(showCart || quickSheet || consultaModal);
+useEffect(() => {
+let actual = null;
+try { const src = Array.from(document.scripts).map(x => x.src || "").find(u => /\/assets\/index-[^/]+\.js/.test(u)); const m = src && src.match(/index-[^/]+\.js/); actual = m ? m[0] : null; } catch (e) {}
+if (!actual) return;
+let revisando = false;
+const revisar = async (puedeRecargar) => {
+if (revisando) return;
+revisando = true;
+try {
+const h = await fetch("/?v=" + Date.now(), { cache: "no-store" }).then(r => r.text());
+const m = h.match(/\/assets\/(index-[^"']+\.js)/);
+if (m && m[1] !== actual) {
+let yaIntentado = false;
+try { yaIntentado = sessionStorage.getItem("recargaVersion") === m[1]; } catch (e) {}
+if (puedeRecargar && !ocupadoRef.current && !yaIntentado) {
+try { sessionStorage.setItem("recargaVersion", m[1]); } catch (e) {}
+window.location.reload();
+} else {
+setHayVersionNueva(true);
+}
+}
+} catch (e) {}
+revisando = false;
+};
+const onVis = () => { if (document.visibilityState === "visible") revisar(true); };
+document.addEventListener("visibilitychange", onVis);
+const t1 = setTimeout(() => revisar(false), 15000);
+const t2 = setInterval(() => revisar(false), 30 * 60 * 1000);
+return () => { document.removeEventListener("visibilitychange", onVis); clearTimeout(t1); clearInterval(t2); };
+}, []);
+
 useEffect(() => {
   try { localStorage.setItem("calleEsencia", customerStreet); } catch {}
 }, [customerStreet]);
@@ -6946,6 +6984,12 @@ return (
 </>
 )}
 </div>
+</div>
+)}
+{hayVersionNueva && (
+<div style={{ position: "fixed", left: "50%", bottom: "84px", transform: "translateX(-50%)", zIndex: 250, background: "#1a1a1a", border: "1px solid #d4af37", borderRadius: "30px", padding: "10px 12px 10px 18px", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 20px rgba(0,0,0,0.4)", maxWidth: "92vw", boxSizing: "border-box" }}>
+<span style={{ color: "#fff", fontSize: "13px" }}>✨ Hay una versión nueva de la tienda</span>
+<button type="button" onClick={() => window.location.reload()} style={{ background: "#d4af37", color: "#000", border: "none", borderRadius: "20px", padding: "7px 14px", fontWeight: 800, fontSize: "13px", cursor: "pointer", whiteSpace: "nowrap" }}>Actualizar</button>
 </div>
 )}
 {toast && (
