@@ -6282,7 +6282,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 </div>
 <div style={S.grid} className="product-grid">
 {productsLoading && Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={"skel" + i} />)}
-{!productsLoading && !searchQuery.trim() && (filter === "combos" || (filter === "todos" && !filterMarca && !filterPrecioMin && !filterPrecioMax && !filterDuracion && !filterNotas.trim() && !filterTemporada && !filterGenero && !filterTipo)) && combosActivos.map(c => {
+{!productsLoading && !searchQuery.trim() && filter === "combos" && combosActivos.map(c => {
 const lineas = comboLineasDe(c, products);
 const fotos = comboFotosDe(c, lineas);
 const suma = lineas.reduce((a, l) => a + l.precio, 0);
