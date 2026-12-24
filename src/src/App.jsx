@@ -415,20 +415,20 @@ function ComboCard({ c, fotos, lineas, lista, ahorro, pct, fmt, opt, onAdd }) {
       <div className="gs-cb-body">
         <div className="gs-cb-name">{c.nombre}</div>
         {c.descripcion ? <div className="gs-cb-desc">{c.descripcion}</div> : null}
-        {(verTodos.length > 0 || c.incluye) && (
+        {!c.descripcion && (verTodos.length > 0 || c.incluye) && (
           <ul className="gs-cb-list">
-            {verTodos.map((n, i) => <li key={i}>{n}</li>)}
-            {nombres.length > 4 && <li>+ {nombres.length - 4} más</li>}
-            {c.incluye ? <li className="inc">🎁 {c.incluye}</li> : null}
+            {verTodos.slice(0, 3).map((n, i) => <li key={i}>{n}</li>)}
+            {nombres.length > 3 && <li>+ {nombres.length - 3} más</li>}
           </ul>
         )}
+        {c.incluye ? <div className="gs-cb-inc">🎁 {c.incluye}</div> : null}
         {c.envioGratis ? <div className="gs-cb-ship">🚚 Envío gratis a todo el país</div> : null}
         <div className="gs-cb-price">
           {lista > 0 && lista > (Number(c.precioCombo) || 0) && <div className="old">{fmt(lista)}</div>}
           <div className="now">{fmt(c.precioCombo)}</div>
           {ahorro > 0 && <div className="save">Ahorrás {fmt(ahorro)}</div>}
         </div>
-        <button type="button" className="gs-cb-btn" disabled={!!c.agotado} onClick={onAdd}>{c.agotado ? "Agotado" : "Agregar combo al carrito"}</button>
+        <button type="button" className="gs-cb-btn" disabled={!!c.agotado} onClick={onAdd}>{c.agotado ? "Agotado" : "Agregar al carrito"}</button>
       </div>
     </div>
   );
@@ -6110,6 +6110,7 @@ return (
 .gs-cb-list li{padding-left:14px;position:relative;}
 .gs-cb-list li:before{content:"•";position:absolute;left:2px;color:#d4af37;}
 .gs-cb-list li.inc{color:#f5e3a1;font-weight:700;}.gs-cb-list li.inc:before{content:"";}
+.gs-cb-inc{font-size:12.5px;font-weight:700;color:#f5e3a1;line-height:1.35;}
 .gs-cb-ship{font-size:12px;font-weight:800;color:#9ddb9d;}
 .gs-cb-price{margin-top:auto;}
 .gs-cb-price .old{font-size:12.5px;color:#a89a86;text-decoration:line-through;}
@@ -6118,13 +6119,7 @@ return (
 .gs-cb-btn{background:linear-gradient(135deg,#d4af37,#b8912a);color:#0b0b0b;border:none;border-radius:10px;padding:11px 12px;font-weight:800;font-size:14px;cursor:pointer;}
 .gs-cb-btn:disabled{background:#4a4a4a;color:#bbb;cursor:not-allowed;}
 .gs-cb-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 12px;}
-@media(max-width:700px){.gs-cb-card{flex-basis:64vw;max-width:240px;}.product-grid .gs-cb-card{grid-column:1/-1;max-width:none;flex-basis:auto;flex-direction:row;}
-.product-grid .gs-cb-ph{flex:0 0 45%;align-self:flex-start;background:transparent;}
-.product-grid .gs-cb-arr{display:none;}
-.product-grid .gs-cb-body{padding:10px 12px 12px;}
-.product-grid .gs-cb-name{font-size:15px;}
-.product-grid .gs-cb-list{font-size:12px;}
-.product-grid .gs-cb-btn{padding:12px 8px;font-size:13.5px;}.gs-cb-arr{display:none;}.gs-cb-tabs{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;}.gs-cb-tabs button{flex:0 0 auto;}}
+@media(max-width:700px){.gs-cb-card{flex-basis:64vw;max-width:240px;}.gs-cb-arr{display:none;}.gs-cb-tabs{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;}.gs-cb-tabs button{flex:0 0 auto;}}
 `}</style>
 <div style={{ ...S.sectionTitle, fontSize: "20px", marginBottom: "6px", paddingBottom: "4px" }}>{navidadOn ? "🎁 Combos para regalar en Navidad" : "🎁 Combos y Ofertas"}</div>
 <div style={{ textAlign: "center", color: "#5a4a3a", fontSize: "13.5px", marginBottom: "12px" }}>Packs armados por nosotros, con precio final de combo. Mirá las fotos reales de cada uno.</div>
@@ -6282,7 +6277,10 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 </div>
 <div style={S.grid} className="product-grid">
 {productsLoading && Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={"skel" + i} />)}
-{!productsLoading && !searchQuery.trim() && filter === "combos" && combosActivos.map(c => {
+{!productsLoading && !searchQuery.trim() && filter === "combos" && (
+<div style={{ gridColumn: "1/-1", minWidth: 0 }}>
+<CarruselLento className="gs-cb-row">
+{combosActivos.map(c => {
 const lineas = comboLineasDe(c, products);
 const fotos = comboFotosDe(c, lineas);
 const suma = lineas.reduce((a, l) => a + l.precio, 0);
@@ -6292,6 +6290,9 @@ const ahorro = Math.max(lista - precio, 0);
 const pct = lista > 0 && ahorro > 0 ? Math.round((ahorro / lista) * 100) : 0;
 return <ComboCard key={"g_" + c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} ahorro={ahorro} pct={pct} fmt={formatPrice} opt={optimizeImg} onAdd={() => addComboToCart(c)} />;
 })}
+</CarruselLento>
+</div>
+)}
 {!productsLoading && filteredProducts.slice(0, visibleCount).flatMap((product, productIdx) => { const card = (
 <a key={product.id} className="product-card" href={productUrl(product)} style={{ ...S.card, position: "relative", textDecoration: "none", color: "inherit", ...(cyberAplica(product) ? { border: "1px solid #d4af37", boxShadow: "0 0 0 1px rgba(212,175,55,0.25), 0 6px 18px rgba(212,175,55,0.12)" } : {}) }} onClick={(e) => { e.preventDefault(); setSelectedProduct(product); }}>
 <button className={"fav-btn" + (favorites.includes(product.id) ? " active" : "")} onClick={e => { e.preventDefault(); e.stopPropagation(); toggleFavorite(product.id); }} style={S.favBtn(favorites.includes(product.id))} aria-label="Favorito">{favorites.includes(product.id) ? "♥" : "♡"}</button>
