@@ -467,9 +467,9 @@ function VitrinaCombos({ items, fmt, opt, onAdd, onVer }) {
     <section className="gs-vt" aria-label="Combos destacados" onMouseEnter={() => { pausa.current = true; }} onMouseLeave={() => { pausa.current = false; }} onTouchStart={() => frenar(12000)}>
       <style>{`
 .gs-vt{position:relative;background:#06060a;color:#fff;overflow:hidden;}
-.gs-vt-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.gs-vt-track{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
 .gs-vt-track::-webkit-scrollbar{display:none;}
-.gs-vt-slide{position:relative;flex:0 0 100%;scroll-snap-align:start;min-height:520px;display:flex;align-items:center;}
+.gs-vt-slide{position:relative;flex:0 0 100%;scroll-snap-align:start;min-height:520px;display:flex;align-items:center;overflow:hidden;}
 .gs-vt-bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(46px) saturate(1.5) brightness(.55);transform:scale(1.15);}
 .gs-vt-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,6,10,.92) 0%,rgba(6,6,10,.55) 55%,rgba(6,6,10,.25) 100%);}
 .gs-vt-in{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:44px 64px;width:100%;box-sizing:border-box;display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center;}
@@ -497,9 +497,10 @@ function VitrinaCombos({ items, fmt, opt, onAdd, onVer }) {
 .gs-vt-arr{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(10,10,14,.55);color:#fff;font-size:22px;cursor:pointer;backdrop-filter:blur(6px);}
 .gs-vt-arr.l{left:14px;}.gs-vt-arr.r{right:14px;}
 .gs-vt-stage{position:relative;}
-.gs-vt-dots{position:relative;z-index:5;display:flex;gap:8px;justify-content:center;padding:4px 0 18px;}
-.gs-vt-dots button{width:34px;height:4px;border:none;border-radius:4px;background:rgba(255,255,255,.3);padding:0;cursor:pointer;}
-.gs-vt-dots button.on{background:#d4af37;}
+.gs-vt-dots{position:relative;z-index:5;display:flex;gap:0;justify-content:center;padding:0 0 8px;}
+.gs-vt-dots button{position:relative;width:42px;height:26px;border:none;background:transparent;padding:0;cursor:pointer;}
+.gs-vt-dots button:after{content:"";position:absolute;left:4px;right:4px;top:11px;height:4px;border-radius:4px;background:rgba(255,255,255,.3);}
+.gs-vt-dots button.on:after{background:#d4af37;}
 .gs-vt-steps{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:6px 24px 34px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;border-top:1px solid rgba(212,175,55,.18);}
 .gs-vt-step{padding:20px 6px 0;}
 .gs-vt-step b{display:block;color:#d4af37;font-family:'Playfair Display',serif;font-size:30px;font-weight:700;opacity:.85;}
@@ -511,6 +512,8 @@ function VitrinaCombos({ items, fmt, opt, onAdd, onVer }) {
 .gs-vt-pic{order:-1;max-width:260px;}
 .gs-vt-shade{background:linear-gradient(180deg,rgba(6,6,10,.35),rgba(6,6,10,.88));}
 .gs-vt-arr{display:none;}
+.gs-vt-list li:nth-child(n+4){display:none;}
+.gs-vt-desc{font-size:14px;margin-bottom:10px;}
 .gs-vt-btn{flex:1 1 100%;padding:15px;text-align:center;}
 .gs-vt-steps{grid-template-columns:1fr 1fr;padding:6px 18px 28px;}
 }
@@ -570,6 +573,43 @@ function VitrinaCombos({ items, fmt, opt, onAdd, onVer }) {
       </div>
     </section>
   );
+}
+
+// Fila horizontal que avanza sola, muy despacio (unos 12 px por segundo). Se frena al pasar el mouse, tocar o
+// arrastrar, y al llegar al final espera unos segundos y vuelve al principio. Respeta "reducir movimiento".
+function CarruselLento({ className, children, velocidad = 12 }) {
+  const ref = useRef(null);
+  const pausa = useRef(false);
+  const timer = useRef(null);
+  const frenar = (ms) => { pausa.current = true; clearTimeout(timer.current); timer.current = setTimeout(() => { pausa.current = false; }, ms); };
+  useEffect(() => {
+    let reducir = false;
+    try { reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+    if (reducir) return;
+    let raf = 0, last = 0, pos = 0, dir = 1, espera = 2500;
+    const paso = (t) => {
+      const el = ref.current;
+      const dt = last ? Math.min(t - last, 100) : 0;
+      last = t;
+      if (el && dt && !pausa.current && !document.hidden) {
+        const max = el.scrollWidth - el.clientWidth;
+        if (max > 4) {
+          if (Math.abs(el.scrollLeft - pos) > 2) pos = el.scrollLeft;
+          if (espera > 0) { espera -= dt; }
+          else {
+            pos += (velocidad * dt / 1000) * dir;
+            if (pos >= max) { pos = max; dir = -1; espera = 3500; }
+            else if (pos <= 0) { pos = 0; dir = 1; espera = 3500; }
+            el.scrollLeft = pos;
+          }
+        }
+      }
+      raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => { cancelAnimationFrame(raf); clearTimeout(timer.current); };
+  }, [velocidad]);
+  return <div className={className} ref={ref} onMouseEnter={() => frenar(1000000)} onMouseLeave={() => frenar(1500)} onTouchStart={() => frenar(12000)} onWheel={() => frenar(6000)}>{children}</div>;
 }
 
 // Guirnalda de luces navidenas (solo decoracion, CSS puro).
@@ -3333,7 +3373,7 @@ return data.checkout_url;
 
 const handleCheckout = async (cartOverride) => {
 if (!customerName.trim() || !customerStreet.trim() || !customerLocality.trim() || !paymentMethod) {
-setCheckoutError("Completa tu nombre, direccion (calle y localidad) y forma de pago (transferencia o efectivo) para poder enviar el pedido.");
+setCheckoutError("Completa tu nombre, direccion (calle y localidad) y forma de pago (transferencia, efectivo o tarjeta con Nave) para poder enviar el pedido.");
 trackEv("checkout_validation_error", { campo: !customerName.trim() ? "nombre" : !customerStreet.trim() ? "calle" : !customerLocality.trim() ? "localidad" : "pago" });
 setShowCart(true);
 irAlErrorDelCarrito();
@@ -4186,6 +4226,7 @@ const q = searchQuery.trim();
 if (q) { const sc = searchScores.get(p); if (!sc || sc.score < searchMin) return false; }
 const filtroCat = q ? "todos" : filter;
 if (esGiftCard(p)) { if (filtroCat === "giftcards") return true; if (!q || !/gift|tarjeta|regalo|card/i.test(q)) return false; } else if (filtroCat === "giftcards") return false;
+if (filtroCat === "combos") return false;
 if (filtroCat === "stock") return getProductDisp(p) === "stock";
 if (filtroCat === "pedido") return getProductDisp(p) === "pedido";
 if (filtroCat === "perfumes") return isPerfume(p);
@@ -6082,7 +6123,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div className="gs-hn-pay-title">Pagá como quieras</div>
 <div className="gs-hn-pay">
 <div className="gs-hn-pay-card"><b>💳 Tarjetas</b><small>Débito y crédito en cuotas</small></div>
-<div className="gs-hn-pay-card"><b>🧾 Cuotas con Nave</b><small>Tarjeta, QR o en cuotas · Banco Galicia</small></div>
+<div className="gs-hn-pay-card"><b>🧾 Cuotas con Nave</b><small>Tarjeta de débito o crédito, QR o cuotas · Banco Galicia</small></div>
 <div className="gs-hn-pay-card"><b>🟦 Mercado Pago</b><small>Tarjeta, dinero en cuenta y cuotas</small></div>
 </div>
 <div className="gs-hn-pay-note">💳 Con tarjeta de crédito podés pagar en cuotas · el interés lo calcula tu banco</div>
@@ -6173,15 +6214,15 @@ const visibles = combosActivos.filter(c => tabActual === "todos" || (c.tipo || "
 return (
 <div className="gs-cb" style={{ ...S.section, paddingTop: "18px", paddingBottom: "10px", scrollMarginTop: "130px" }} id="combosSection">
 <style>{`
-.gs-cb-row{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;}
-.gs-cb-card{flex:0 0 270px;scroll-snap-align:start;background:linear-gradient(180deg,#3a0d18,#240812);border:1px solid #d4af37;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 22px rgba(60,10,20,.25);}
+.gs-cb-row{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;}
+.gs-cb-card{flex:0 0 220px;background:linear-gradient(180deg,#3a0d18,#240812);border:1px solid #d4af37;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 22px rgba(60,10,20,.25);}
 .gs-cb-ph{position:relative;background:#fff;}
-.gs-cb-photos{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;aspect-ratio:1/1;}
+.gs-cb-photos{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;aspect-ratio:4/5;}
 .gs-cb-photos::-webkit-scrollbar{display:none;}
 .gs-cb-photos img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;background:#fff;}
 .gs-cb-noimg{flex:0 0 100%;display:flex;align-items:center;justify-content:center;font-size:64px;background:#f5efe0;}
-.gs-cb-tag{position:absolute;left:10px;top:10px;background:#d4af37;color:#0b0b0b;font-weight:800;font-size:11.5px;padding:4px 10px;border-radius:12px;}
-.gs-cb-pct{position:absolute;right:10px;top:10px;background:#8a1a2b;color:#fff3d6;font-weight:800;font-size:12px;padding:4px 9px;border-radius:12px;border:1px solid #d4af37;}
+.gs-cb-tag{position:absolute;left:10px;bottom:26px;background:#d4af37;color:#0b0b0b;font-weight:800;font-size:11.5px;padding:4px 10px;border-radius:12px;}
+.gs-cb-pct{position:absolute;right:10px;bottom:26px;background:#8a1a2b;color:#fff3d6;font-weight:800;font-size:12px;padding:4px 9px;border-radius:12px;border:1px solid #d4af37;}
 .gs-cb-arr{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0;}
 .gs-cb-arr.l{left:8px;}.gs-cb-arr.r{right:8px;}.gs-cb-arr:disabled{opacity:.25;cursor:default;}
 .gs-cb-dots{position:absolute;left:0;right:0;bottom:8px;display:flex;gap:5px;justify-content:center;pointer-events:none;}
@@ -6189,7 +6230,7 @@ return (
 .gs-cb-dots i.on{background:#d4af37;border-color:#d4af37;}
 .gs-cb-sold{position:absolute;inset:0;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;letter-spacing:2px;font-size:20px;}
 .gs-cb-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1;color:#f5e3a1;}
-.gs-cb-name{font-family:'Playfair Display',serif;font-weight:800;font-size:17px;line-height:1.25;color:#fff3d6;}
+.gs-cb-name{font-family:'Playfair Display',serif;font-weight:800;font-size:16px;line-height:1.25;color:#fff3d6;}
 .gs-cb-desc{font-size:12.5px;color:#e8ddc0;line-height:1.4;}
 .gs-cb-list{margin:0;padding:0;list-style:none;font-size:12.5px;color:#e8ddc0;line-height:1.45;}
 .gs-cb-list li{padding-left:14px;position:relative;}
@@ -6198,13 +6239,18 @@ return (
 .gs-cb-ship{font-size:12px;font-weight:800;color:#9ddb9d;}
 .gs-cb-price{margin-top:auto;}
 .gs-cb-price .old{font-size:12.5px;color:#a89a86;text-decoration:line-through;}
-.gs-cb-price .now{font-size:22px;font-weight:900;color:#d4af37;}
+.gs-cb-price .now{font-size:20px;font-weight:900;color:#d4af37;}
 .gs-cb-price .save{font-size:12.5px;font-weight:800;color:#9ddb9d;}
 .gs-cb-btn{background:linear-gradient(135deg,#d4af37,#b8912a);color:#0b0b0b;border:none;border-radius:10px;padding:11px 12px;font-weight:800;font-size:14px;cursor:pointer;}
 .gs-cb-btn:disabled{background:#4a4a4a;color:#bbb;cursor:not-allowed;}
 .gs-cb-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 12px;}
-@media(min-width:701px){.gs-cb-row{flex-wrap:wrap;overflow:visible;justify-content:center;}.gs-cb-card{flex:1 1 250px;max-width:285px;}}
-@media(max-width:700px){.gs-cb-card{flex-basis:78vw;max-width:310px;}.gs-cb-arr{display:none;}.gs-cb-tabs{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;}.gs-cb-tabs button{flex:0 0 auto;}}
+@media(max-width:700px){.gs-cb-card{flex-basis:64vw;max-width:240px;}.product-grid .gs-cb-card{grid-column:1/-1;max-width:none;flex-basis:auto;flex-direction:row;}
+.product-grid .gs-cb-ph{flex:0 0 45%;align-self:flex-start;background:transparent;}
+.product-grid .gs-cb-arr{display:none;}
+.product-grid .gs-cb-body{padding:10px 12px 12px;}
+.product-grid .gs-cb-name{font-size:15px;}
+.product-grid .gs-cb-list{font-size:12px;}
+.product-grid .gs-cb-btn{padding:12px 8px;font-size:13.5px;}.gs-cb-arr{display:none;}.gs-cb-tabs{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;}.gs-cb-tabs button{flex:0 0 auto;}}
 `}</style>
 <div style={{ ...S.sectionTitle, fontSize: "20px", marginBottom: "6px", paddingBottom: "4px" }}>{navidadOn ? "🎁 Combos para regalar en Navidad" : "🎁 Combos y Ofertas"}</div>
 <div style={{ textAlign: "center", color: "#5a4a3a", fontSize: "13.5px", marginBottom: "12px" }}>Packs armados por nosotros, con precio final de combo. Mirá las fotos reales de cada uno.</div>
@@ -6215,7 +6261,7 @@ return (
 ))}
 </div>
 )}
-<div className="gs-cb-row">
+<CarruselLento className="gs-cb-row">
 {visibles.map(c => {
 const lineas = comboLineasDe(c, products);
 const fotos = comboFotosDe(c, lineas);
@@ -6226,7 +6272,7 @@ const ahorro = Math.max(lista - precio, 0);
 const pct = lista > 0 && ahorro > 0 ? Math.round((ahorro / lista) * 100) : 0;
 return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} ahorro={ahorro} pct={pct} fmt={formatPrice} opt={optimizeImg} onAdd={() => addComboToCart(c)} />;
 })}
-</div>
+</CarruselLento>
 </div>
 ); })()}
 <div className={navidadOn ? "gs-xm" : undefined} style={{ ...S.section, paddingTop: "12px", scrollMarginTop: "130px", position: navidadOn ? "relative" : undefined }} id="productsSection">
@@ -6235,6 +6281,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 {avgRating && <div style={{ textAlign: "center", color: "#6b5a3a", fontSize: "13px", fontWeight: 700, margin: "-2px 0 10px" }}>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"} de clientes · 100% originales</div>}
 <div className="gs-catbar" style={{ ...S.filterBar, gap: "14px" }}>
 <button style={S.filterBtnCategory(filter === "todos")} onClick={() => setFilter("todos")}>Todos</button>
+{combosActivos.length > 0 && <button style={S.filterBtnCategory(filter === "combos")} onClick={() => setFilter("combos")}>📦 Combos</button>}
 <button style={S.filterBtnCategory(filter === "perfumes")} onClick={() => setFilter("perfumes")}>Perfumes</button>
 <button style={S.filterBtnCategory(filter === "decants")} onClick={() => setFilter("decants")}>Decant</button>
 <button style={S.filterBtnCategory(filter === "cosmeticos")} onClick={() => setFilter("cosmeticos")}>Cosméticos</button>
@@ -6361,6 +6408,16 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 </div>
 <div style={S.grid} className="product-grid">
 {productsLoading && Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={"skel" + i} />)}
+{!productsLoading && !searchQuery.trim() && (filter === "combos" || (filter === "todos" && !filterMarca && !filterPrecioMin && !filterPrecioMax && !filterDuracion && !filterNotas.trim() && !filterTemporada && !filterGenero && !filterTipo)) && combosActivos.map(c => {
+const lineas = comboLineasDe(c, products);
+const fotos = comboFotosDe(c, lineas);
+const suma = lineas.reduce((a, l) => a + l.precio, 0);
+const lista = Number(c.precioLista) > 0 ? Number(c.precioLista) : suma;
+const precio = Number(c.precioCombo) || 0;
+const ahorro = Math.max(lista - precio, 0);
+const pct = lista > 0 && ahorro > 0 ? Math.round((ahorro / lista) * 100) : 0;
+return <ComboCard key={"g_" + c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} ahorro={ahorro} pct={pct} fmt={formatPrice} opt={optimizeImg} onAdd={() => addComboToCart(c)} />;
+})}
 {!productsLoading && filteredProducts.slice(0, visibleCount).flatMap((product, productIdx) => { const card = (
 <a key={product.id} className="product-card" href={productUrl(product)} style={{ ...S.card, position: "relative", textDecoration: "none", color: "inherit", ...(cyberAplica(product) ? { border: "1px solid #d4af37", boxShadow: "0 0 0 1px rgba(212,175,55,0.25), 0 6px 18px rgba(212,175,55,0.12)" } : {}) }} onClick={(e) => { e.preventDefault(); setSelectedProduct(product); }}>
 <button className={"fav-btn" + (favorites.includes(product.id) ? " active" : "")} onClick={e => { e.preventDefault(); e.stopPropagation(); toggleFavorite(product.id); }} style={S.favBtn(favorites.includes(product.id))} aria-label="Favorito">{favorites.includes(product.id) ? "♥" : "♡"}</button>
@@ -6405,7 +6462,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 </div>
 </a>
 ); return [card]; })}
-{!productsLoading && filteredProducts.length === 0 && !searchQuery.trim() && <p style={{ color: "#bdbdbd", gridColumn: "1/-1" }}>No hay productos en esta categoria.</p>}
+{!productsLoading && filteredProducts.length === 0 && !searchQuery.trim() && !(filter === "combos" && combosActivos.length > 0) && <p style={{ color: "#bdbdbd", gridColumn: "1/-1" }}>No hay productos en esta categoria.</p>}
 </div>
 {visibleCount < filteredProducts.length && (
 <button style={S.loadMoreBtn} onClick={() => setVisibleCount(v => v + PAGE_SIZE)}>Ver más perfumes ({filteredProducts.length - visibleCount} más)</button>
@@ -7030,6 +7087,7 @@ return (
 </div>
 </>)}
 <div style={S.checkoutSectionTitle}>💳 Forma de pago *</div>
+<div style={{ fontSize: "12.5px", color: "#bdbdbd", lineHeight: "1.5", margin: "-4px 0 8px" }}>Podés pagar con <strong style={{ color: "#e8ddc0" }}>transferencia o efectivo{!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}</strong>, o con <strong style={{ color: "#e8ddc0" }}>tarjeta de débito o crédito en cuotas</strong> a través de Nave.</div>
 <div style={{ background: "#1a1a1a", border: "1px solid " + (checkoutError && !paymentMethod ? "#8b1a2a" : "#2b2b2b"), borderRadius: "8px", padding: "10px 12px", marginBottom: "12px" }}>
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "transferencia" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
@@ -7043,13 +7101,13 @@ return (
 {NAVE_ENABLED && (
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "nave" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
 <input type="radio" name="paymentMethod" checked={paymentMethod === "nave"} onChange={() => { choosePayment("nave"); if (checkoutError) setCheckoutError(""); }} />
-🏦 Cuotas (Nave)
+💳 Tarjeta de débito o crédito · cuotas (Nave)
 </label>
 )}
 </div>
 {paymentMethod === "nave" && (
 <div style={{ marginTop: "10px", fontSize: "13px", color: "#e8ddc0", lineHeight: "1.7" }}>
-<p style={{ margin: 0 }}>💳 Te llevamos al checkout seguro de Nave (Banco Galicia) para pagar con tarjeta, QR o en cuotas. Apenas se acredite el pago te abrimos WhatsApp para coordinar el envio.</p>
+<p style={{ margin: 0 }}>💳 Pagás con tarjeta de débito o de crédito (en cuotas o en un pago) o con QR, en el checkout seguro de Nave (Banco Galicia). Apenas se acredite el pago te abrimos WhatsApp para coordinar el envío.</p>
 <p style={{ marginTop: "8px", marginBottom: 0, color: "#bdbdbd" }}>Por ahora los puntos y los codigos de referido no se descuentan pagando con Nave — para usarlos, elegi transferencia o efectivo.</p>
 </div>
 )}
@@ -7076,7 +7134,7 @@ return (
 <div style={{ position: "sticky", bottom: 0, zIndex: 5, background: "#0f0f0f", padding: "10px 0 4px", marginTop: "4px", borderTop: "1px solid #2b2b2b" }}>
 {checkoutError && <p style={{ color: "#e57373", fontSize: 13, margin: "0 0 8px" }}>{checkoutError}</p>}
 <button onClick={() => handleCheckout()} style={{ ...S.btn, display: "block", width: "100%", border: "none", textAlign: "center", padding: "13px", cursor: "pointer", fontSize: "15px" }}>
-{paymentMethod === "nave" ? "Pagar con Nave" : "Pedir por WhatsApp"} · {formatPrice(totalAPagar)}
+{paymentMethod === "nave" ? "Pagar con tarjeta (Nave)" : "Pedir por WhatsApp"} · {formatPrice(totalAPagar)}
 </button>
 </div>
 <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", marginTop: "16px", paddingTop: "16px", borderTop: "1px solid #2b2b2b" }}>
@@ -7162,12 +7220,12 @@ return (
 <input type="text" onFocus={trackFormStart} placeholder="Calle y numero *" value={customerStreet} onChange={(e) => { setCustomerStreet(e.target.value); setQuickSheetError(""); }} style={{ width: "100%", padding: "12px", marginBottom: "8px", borderRadius: "8px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "16px", boxSizing: "border-box" }} />
 <input type="text" onFocus={trackFormStart} placeholder="Barrio o localidad *" value={customerLocality} onChange={(e) => { setCustomerLocality(e.target.value); setQuickSheetError(""); }} style={{ width: "100%", padding: "12px", marginBottom: "8px", borderRadius: "8px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "16px", boxSizing: "border-box" }} />
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "10px" }}>
-{[["transferencia", "🏦 Transferencia" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")], ["efectivo", "💵 Efectivo" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")]].concat(NAVE_ENABLED ? [["nave", "💳 Cuotas (Nave)"]] : []).map(([k, l]) => (
+{[["transferencia", "🏦 Transferencia" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")], ["efectivo", "💵 Efectivo" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")]].concat(NAVE_ENABLED ? [["nave", "💳 Tarjeta débito/crédito · cuotas (Nave)"]] : []).map(([k, l]) => (
 <button key={k} type="button" onClick={() => choosePayment(k)} style={{ flex: "1 1 140px", padding: "10px", borderRadius: "8px", fontSize: "13px", fontWeight: 700, cursor: "pointer", background: paymentMethod === k ? "rgba(212,175,55,0.15)" : "#1a1a1a", border: "1px solid " + (paymentMethod === k ? "#d4af37" : "#2b2b2b"), color: paymentMethod === k ? "#f5e3a1" : "#e8ddc0" }}>{l}</button>
 ))}
 </div>
 {quickSheetError && <p style={{ color: "#e57373", fontSize: 13, margin: "0 0 8px" }}>{quickSheetError}</p>}
-<button type="button" onClick={confirmarQuickSheet} style={{ ...S.btn, display: "block", width: "100%", border: "none", textAlign: "center", padding: "14px", cursor: "pointer", fontSize: "15px" }}>{paymentMethod === "nave" ? "Pagar con Nave" : "Pedir por WhatsApp"} · {formatPrice(totalAPagar)}</button>
+<button type="button" onClick={confirmarQuickSheet} style={{ ...S.btn, display: "block", width: "100%", border: "none", textAlign: "center", padding: "14px", cursor: "pointer", fontSize: "15px" }}>{paymentMethod === "nave" ? "Pagar con tarjeta (Nave)" : "Pedir por WhatsApp"} · {formatPrice(totalAPagar)}</button>
 <button type="button" onClick={() => { setQuickSheet(null); setShowCart(true); }} style={{ display: "block", margin: "12px auto 0", background: "none", border: "none", color: "#bdbdbd", fontSize: "13px", textDecoration: "underline", cursor: "pointer" }}>Ver carrito completo</button>
 </div>
 </div>
