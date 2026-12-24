@@ -6124,7 +6124,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 {avgRating && <div style={{ textAlign: "center", color: "#6b5a3a", fontSize: "13px", fontWeight: 700, margin: "-2px 0 10px" }}>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"} de clientes · 100% originales</div>}
 <div className="gs-catbar" style={{ ...S.filterBar, gap: "14px" }}>
 <button style={S.filterBtnCategory(filter === "todos")} onClick={() => setFilter("todos")}>Todos</button>
-{combosActivos.length > 0 && <button className="gs-solo-compu" style={S.filterBtnCategory(filter === "combos")} onClick={() => setFilter("combos")}>📦 Combos</button>}
+{combosActivos.length > 0 && <button style={S.filterBtnCategory(filter === "combos")} onClick={() => setFilter("combos")}>📦 Combos</button>}
 <button style={S.filterBtnCategory(filter === "perfumes")} onClick={() => setFilter("perfumes")}>Perfumes</button>
 <button style={S.filterBtnCategory(filter === "decants")} onClick={() => setFilter("decants")}>Decant</button>
 <button style={S.filterBtnCategory(filter === "cosmeticos")} onClick={() => setFilter("cosmeticos")}>Cosméticos</button>
