@@ -434,140 +434,25 @@ function ComboCard({ c, fotos, lineas, lista, ahorro, pct, fmt, opt, onAdd }) {
   );
 }
 
-// ---- Vitrina de combos (carrusel grande tipo escaparate, arriba de la portada) + franja "como trabajamos" ----
-function VitrinaCombos({ items, fmt, opt, onAdd, onVer }) {
-  const ref = useRef(null);
-  const pausa = useRef(false);
-  const [idx, setIdx] = useState(0);
-  const n = items.length;
-  const ir = (i) => { const el = ref.current; if (!el) return; const k = ((i % n) + n) % n; el.scrollTo({ left: k * el.clientWidth, behavior: "smooth" }); setIdx(k); };
-  const onScroll = () => { const el = ref.current; if (el && el.clientWidth) { const k = Math.round(el.scrollLeft / el.clientWidth); if (k !== idx) setIdx(k); } };
-  const frenar = (ms) => { pausa.current = true; setTimeout(() => { pausa.current = false; }, ms); };
-  useEffect(() => {
-    if (n < 2) return;
-    let reducir = false;
-    try { reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
-    if (reducir) return;
-    const t = setInterval(() => {
-      const el = ref.current;
-      if (!el || pausa.current || document.hidden) return;
-      const k = (Math.round(el.scrollLeft / el.clientWidth) + 1) % n;
-      el.scrollTo({ left: k * el.clientWidth, behavior: "smooth" });
-    }, 6500);
-    return () => clearInterval(t);
-  }, [n]);
-  if (!n) return null;
+// ---- Franja "como trabajamos" (4 pasos) debajo de la portada ----
+function FranjaPasos() {
   const pasos = [
     ["01", "100% originales", "Cada perfume es original, con la garantía de Esencia."],
     ["02", "Envío rápido", "Gratis en Bahía Blanca y al país desde $" + ENVIO_GRATIS_PAIS.toLocaleString("es-AR") + "."],
-    ["03", "Pagá como quieras", TRANSFERENCIA_PCT + "% OFF con transferencia o efectivo, y cuotas con tarjeta."],
+    ["03", "Pagá como quieras", TRANSFERENCIA_PCT + "% OFF con transferencia o efectivo, y tarjeta de débito o crédito en cuotas."],
     ["04", "Atención por WhatsApp", "Te acompañamos y confirmamos tu pedido por WhatsApp."],
   ];
   return (
-    <section className="gs-vt" aria-label="Combos destacados" onMouseEnter={() => { pausa.current = true; }} onMouseLeave={() => { pausa.current = false; }} onTouchStart={() => frenar(12000)}>
+    <section className="gs-vt" aria-label="Cómo trabajamos">
       <style>{`
-.gs-vt{position:relative;background:#06060a;color:#fff;overflow:hidden;}
-.gs-vt-track{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
-.gs-vt-track::-webkit-scrollbar{display:none;}
-.gs-vt-slide{position:relative;flex:0 0 100%;scroll-snap-align:start;min-height:520px;display:flex;align-items:center;overflow:hidden;}
-.gs-vt-bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(46px) saturate(1.5) brightness(.55);transform:scale(1.15);}
-.gs-vt-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,6,10,.92) 0%,rgba(6,6,10,.55) 55%,rgba(6,6,10,.25) 100%);}
-.gs-vt-in{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:44px 64px;width:100%;box-sizing:border-box;display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center;}
-.gs-vt-kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:3px;color:#d4af37;text-transform:uppercase;}
-.gs-vt-kicker:before{content:"";width:28px;height:2px;background:#d4af37;}
-.gs-vt-tag{display:inline-block;margin-left:10px;border:1px solid #d4af37;color:#f5e3a1;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;letter-spacing:1px;}
-.gs-vt-name{margin:14px 0 8px;font-size:clamp(34px,5vw,60px);line-height:1.02;font-weight:900;letter-spacing:-1px;text-transform:uppercase;font-family:'Playfair Display',serif;}
-.gs-vt-desc{margin:0 0 14px;color:#d9d2c0;font-size:15px;line-height:1.5;max-width:460px;}
-.gs-vt-list{margin:0 0 16px;padding:0;list-style:none;color:#efe6cf;font-size:14px;line-height:1.7;}
-.gs-vt-list li:before{content:"✦";color:#d4af37;margin-right:8px;font-size:11px;}
-.gs-vt-ship{color:#9ddb9d;font-weight:800;font-size:13px;margin-bottom:10px;}
-.gs-vt-price{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:6px 0 18px;}
-.gs-vt-old{color:#9a917f;text-decoration:line-through;font-size:16px;}
-.gs-vt-now{font-size:clamp(32px,4vw,44px);font-weight:900;color:#d4af37;letter-spacing:-.5px;}
-.gs-vt-save{background:rgba(157,219,157,.14);color:#9ddb9d;border:1px solid rgba(157,219,157,.4);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;}
-.gs-vt-btns{display:flex;gap:12px;flex-wrap:wrap;}
-.gs-vt-btn{border:none;border-radius:999px;padding:14px 26px;font-size:15px;font-weight:800;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease;}
-.gs-vt-btn.p{background:linear-gradient(135deg,#f0cf62,#c99a1f);color:#0b0b0b;box-shadow:0 10px 28px rgba(212,175,55,.35);}
-.gs-vt-btn.s{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(6px);}
-.gs-vt-btn:hover{transform:translateY(-2px);}
-.gs-vt-btn:disabled{background:#444;color:#bbb;cursor:not-allowed;box-shadow:none;transform:none;}
-.gs-vt-pic{position:relative;justify-self:center;width:100%;max-width:400px;aspect-ratio:4/5;border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px rgba(212,175,55,.45),0 30px 80px rgba(0,0,0,.65),0 0 90px rgba(212,175,55,.18);animation:gsVtFloat 7s ease-in-out infinite;}
-.gs-vt-pic img{width:100%;height:100%;object-fit:cover;display:block;}
-@keyframes gsVtFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-.gs-vt-arr{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(10,10,14,.55);color:#fff;font-size:22px;cursor:pointer;backdrop-filter:blur(6px);}
-.gs-vt-arr.l{left:14px;}.gs-vt-arr.r{right:14px;}
-.gs-vt-stage{position:relative;}
-.gs-vt-dots{position:relative;z-index:5;display:flex;gap:0;justify-content:center;padding:0 0 8px;}
-.gs-vt-dots button{position:relative;width:42px;height:26px;border:none;background:transparent;padding:0;cursor:pointer;}
-.gs-vt-dots button:after{content:"";position:absolute;left:4px;right:4px;top:11px;height:4px;border-radius:4px;background:rgba(255,255,255,.3);}
-.gs-vt-dots button.on:after{background:#d4af37;}
-.gs-vt-steps{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:6px 24px 34px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;border-top:1px solid rgba(212,175,55,.18);}
-.gs-vt-step{padding:20px 6px 0;}
+.gs-vt{background:#06060a;color:#fff;}
+.gs-vt-steps{max-width:1120px;margin:0 auto;padding:10px 24px 26px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+.gs-vt-step{padding:14px 6px 0;}
 .gs-vt-step b{display:block;color:#d4af37;font-family:'Playfair Display',serif;font-size:30px;font-weight:700;opacity:.85;}
 .gs-vt-step strong{display:block;margin:2px 0 4px;font-size:15px;}
 .gs-vt-step span{color:#bdb4a0;font-size:13px;line-height:1.45;}
-@media(max-width:800px){
-.gs-vt-slide{min-height:0;align-items:flex-start;}
-.gs-vt-in{grid-template-columns:1fr;padding:26px 18px 14px;gap:20px;}
-.gs-vt-pic{order:-1;max-width:260px;}
-.gs-vt-shade{background:linear-gradient(180deg,rgba(6,6,10,.35),rgba(6,6,10,.88));}
-.gs-vt-arr{display:none;}
-.gs-vt-list li:nth-child(n+4){display:none;}
-.gs-vt-desc{font-size:14px;margin-bottom:10px;}
-.gs-vt-btn{flex:1 1 100%;padding:15px;text-align:center;}
-.gs-vt-steps{grid-template-columns:1fr 1fr;padding:6px 18px 28px;}
-}
-@media(prefers-reduced-motion:reduce){.gs-vt-pic{animation:none;}}
+@media(max-width:800px){.gs-vt-steps{grid-template-columns:1fr 1fr;padding:6px 18px 22px;}}
 `}</style>
-      <div className="gs-vt-stage">
-      <div className="gs-vt-track" ref={ref} onScroll={onScroll}>
-        {items.map(({ c, fotos, lineas, lista, ahorro, pct }, i) => {
-          const nombres = lineas.map(l => l.nombre);
-          return (
-            <div className="gs-vt-slide" key={c.id}>
-              {fotos[0] ? <div className="gs-vt-bg" style={{ backgroundImage: "url(" + opt(fotos[0], "m") + ")" }} /> : null}
-              <div className="gs-vt-shade" />
-              <div className="gs-vt-in">
-                <div>
-                  <div><span className="gs-vt-kicker">Combo destacado</span>{c.etiqueta ? <span className="gs-vt-tag">{c.etiqueta}</span> : null}</div>
-                  <h2 className="gs-vt-name">{c.nombre}</h2>
-                  {c.descripcion ? <p className="gs-vt-desc">{c.descripcion}</p> : null}
-                  {(nombres.length > 0 || c.incluye) && (
-                    <ul className="gs-vt-list">
-                      {nombres.slice(0, 5).map((nm, k) => <li key={k}>{nm}</li>)}
-                      {nombres.length > 5 && <li>y {nombres.length - 5} más</li>}
-                      {c.incluye ? <li>🎁 {c.incluye}</li> : null}
-                    </ul>
-                  )}
-                  {c.envioGratis ? <div className="gs-vt-ship">🚚 Envío gratis a todo el país</div> : null}
-                  <div className="gs-vt-price">
-                    {lista > 0 && lista > (Number(c.precioCombo) || 0) ? <span className="gs-vt-old">{fmt(lista)}</span> : null}
-                    <span className="gs-vt-now">{fmt(c.precioCombo)}</span>
-                    {pct > 0 ? <span className="gs-vt-save">-{pct}% · ahorrás {fmt(ahorro)}</span> : null}
-                  </div>
-                  <div className="gs-vt-btns">
-                    <button type="button" className="gs-vt-btn p" disabled={!!c.agotado} onClick={() => onAdd(c)}>{c.agotado ? "Agotado" : "Agregar al carrito"}</button>
-                    <button type="button" className="gs-vt-btn s" onClick={onVer}>Ver todos los combos</button>
-                  </div>
-                </div>
-                {fotos[0] ? <div className="gs-vt-pic"><img src={opt(fotos[0], "l")} alt={c.nombre} loading={i === 0 ? "eager" : "lazy"} decoding="async" onError={e => { e.currentTarget.style.visibility = "hidden"; }} /></div> : null}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {n > 1 && (
-        <>
-          <button type="button" className="gs-vt-arr l" aria-label="Combo anterior" onClick={() => { frenar(12000); ir(idx - 1); }}>‹</button>
-          <button type="button" className="gs-vt-arr r" aria-label="Combo siguiente" onClick={() => { frenar(12000); ir(idx + 1); }}>›</button>
-        </>
-      )}
-      </div>
-      {n > 1 && (
-        <>
-          <div className="gs-vt-dots">{items.map((it, k) => <button type="button" key={it.c.id} className={k === idx ? "on" : ""} aria-label={"Ir al combo " + (k + 1)} onClick={() => { frenar(12000); ir(k); }} />)}</div>
-        </>
-      )}
       <div className="gs-vt-steps">
         {pasos.map(([num, t, d]) => <div className="gs-vt-step" key={num}><b>{num}</b><strong>{t}</strong><span>{d}</span></div>)}
       </div>
@@ -6194,18 +6079,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div className="gs-hero-scroll" style={S.heroScrollCue}>↓</div>
 </div>
 )}
-{combosActivos.length > 0 && !productsLoading && (() => {
-const vit = combosActivos.filter(c => !c.agotado && Number(c.precioCombo) > 0).slice(0, 6).map(c => {
-const lineas = comboLineasDe(c, products);
-const fotos = comboFotosDe(c, lineas);
-const suma = lineas.reduce((a, l) => a + l.precio, 0);
-const lista = Number(c.precioLista) > 0 ? Number(c.precioLista) : suma;
-const ahorro = Math.max(lista - (Number(c.precioCombo) || 0), 0);
-const pct = lista > 0 && ahorro > 0 ? Math.round((ahorro / lista) * 100) : 0;
-return { c, fotos, lineas, lista, ahorro, pct };
-});
-return vit.length ? <VitrinaCombos items={vit} fmt={formatPrice} opt={optimizeImg} onAdd={addComboToCart} onVer={irACombos} /> : null;
-})()}
+<FranjaPasos />
 {navidadOn && <XmasLights />}
 {combosActivos.length > 0 && !productsLoading && (() => {
 const tiposPresentes = COMBO_TIPOS.filter(([k]) => combosActivos.some(c => (c.tipo || "perfumes") === k));
