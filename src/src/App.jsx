@@ -434,32 +434,6 @@ function ComboCard({ c, fotos, lineas, lista, ahorro, pct, fmt, opt, onAdd }) {
   );
 }
 
-// ---- Franja "como trabajamos" (4 pasos) debajo de la portada ----
-function FranjaPasos() {
-  const pasos = [
-    ["01", "100% originales", "Cada perfume es original, con la garantía de Esencia."],
-    ["02", "Envío rápido", "Gratis en Bahía Blanca y al país desde $" + ENVIO_GRATIS_PAIS.toLocaleString("es-AR") + "."],
-    ["03", "Pagá como quieras", TRANSFERENCIA_PCT + "% OFF con transferencia o efectivo, y tarjeta de débito o crédito en cuotas."],
-    ["04", "Atención por WhatsApp", "Te acompañamos y confirmamos tu pedido por WhatsApp."],
-  ];
-  return (
-    <section className="gs-vt" aria-label="Cómo trabajamos">
-      <style>{`
-.gs-vt{background:#06060a;color:#fff;}
-.gs-vt-steps{max-width:1120px;margin:0 auto;padding:10px 24px 26px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
-.gs-vt-step{padding:14px 6px 0;}
-.gs-vt-step b{display:block;color:#d4af37;font-family:'Playfair Display',serif;font-size:30px;font-weight:700;opacity:.85;}
-.gs-vt-step strong{display:block;margin:2px 0 4px;font-size:15px;}
-.gs-vt-step span{color:#bdb4a0;font-size:13px;line-height:1.45;}
-@media(max-width:800px){.gs-vt-steps{grid-template-columns:1fr 1fr;padding:6px 18px 22px;}}
-`}</style>
-      <div className="gs-vt-steps">
-        {pasos.map(([num, t, d]) => <div className="gs-vt-step" key={num}><b>{num}</b><strong>{t}</strong><span>{d}</span></div>)}
-      </div>
-    </section>
-  );
-}
-
 // Fila horizontal que avanza sola, muy despacio (unos 12 px por segundo). Se frena al pasar el mouse, tocar o
 // arrastrar, y al llegar al final espera unos segundos y vuelve al principio. Respeta "reducir movimiento".
 function CarruselLento({ className, children, velocidad = 12 }) {
@@ -5812,7 +5786,7 @@ const bnFg = bnNav ? "#fff3d6" : "#0b0b0b";
 const irARegalos = () => {
   const el = document.getElementById("regalosNavidad");
   const cb = document.getElementById("combosSection");
-  const destino = el && el.offsetParent !== null ? el : (cb || document.getElementById("productsSection"));
+  const destino = el && el.offsetParent !== null ? el : (cb && cb.offsetParent !== null ? cb : document.getElementById("productsSection"));
   if (destino) destino.scrollIntoView({ behavior: "smooth" });
 };
 const combosActivos = combos.filter(c => c.activo).sort((x, y) => (Number(x.orden) || 999) - (Number(y.orden) || 999));
@@ -5862,7 +5836,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 </div>
 <div className="gs-search-bar-desktop" style={{ position: "sticky", top: 0, zIndex: 80, background: "#0f0f0f", padding: "12px 250px 12px 20px", borderBottom: "1px solid #2b2b2b" }}><div style={{ maxWidth: "720px", margin: "0 auto" }}>{searchBox()}</div></div>
 <div className="gs-quick-chips" style={{ display: "flex", gap: "8px", overflowX: "auto", padding: "10px 14px", background: "#0f0f0f", borderBottom: "1px solid #2b2b2b", WebkitOverflowScrolling: "touch" }}>
-{combosActivos.length > 0 && <button type="button" onClick={irACombos} style={{ flexShrink: 0, background: "#d4af37", color: "#0b0b0b", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🎁 Combos</button>}
+{combosActivos.length > 0 && <button type="button" className="gs-solo-compu" onClick={irACombos} style={{ flexShrink: 0, background: "#d4af37", color: "#0b0b0b", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🎁 Combos</button>}
 {navidadOn && <button type="button" onClick={irARegalos} style={{ flexShrink: 0, background: "#8a1a2b", color: "#fff3d6", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>🎄 Regalos de Navidad</button>}
 {[["perfumes", "Perfumes"], ["arabes", "Árabes"], ["disenador", "Diseñador"], ["decants", "Decants"], ["cosmeticos", "Cosméticos"], ["giftcards", "🎁 Gift Cards"], ["menos100k", "Menos de $100.000"], ["mas_vendidos", "Más vendidos"], ["todos", "Ver todo"]].map(([k, l]) => (
 <button key={k} type="button" onClick={() => { setSearchQuery(""); irAFiltroTienda(k); }} style={{ flexShrink: 0, background: "transparent", color: "#e8ddc0", border: "1px solid #d4af37", borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{l}</button>
@@ -5875,6 +5849,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 .gs-c-transf{font-size:12.5px;font-weight:800;color:#9ddb9d;margin:-2px 0 6px;line-height:1.3;}
 .gs-c-transf .s{display:none;}
 @media (max-width:700px){
+.gs-solo-compu{display:none !important;}
 .gs-assistant-btn{width:48px !important;height:48px !important;right:14px !important;bottom:14px !important;font-size:16px !important;}
 .product-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px 8px !important;}
 .product-grid .product-card{border-radius:12px !important;}
@@ -6079,14 +6054,13 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div className="gs-hero-scroll" style={S.heroScrollCue}>↓</div>
 </div>
 )}
-<FranjaPasos />
 {navidadOn && <XmasLights />}
 {combosActivos.length > 0 && !productsLoading && (() => {
 const tiposPresentes = COMBO_TIPOS.filter(([k]) => combosActivos.some(c => (c.tipo || "perfumes") === k));
 const tabActual = comboTab !== "todos" && !tiposPresentes.some(([k]) => k === comboTab) ? "todos" : comboTab;
 const visibles = combosActivos.filter(c => tabActual === "todos" || (c.tipo || "perfumes") === tabActual);
 return (
-<div className="gs-cb" style={{ ...S.section, paddingTop: "18px", paddingBottom: "10px", scrollMarginTop: "130px" }} id="combosSection">
+<div className="gs-cb gs-solo-compu" style={{ ...S.section, paddingTop: "18px", paddingBottom: "10px", scrollMarginTop: "130px" }} id="combosSection">
 <style>{`
 .gs-cb-row{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;}
 .gs-cb-card{flex:0 0 220px;background:linear-gradient(180deg,#3a0d18,#240812);border:1px solid #d4af37;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 22px rgba(60,10,20,.25);}
@@ -6150,7 +6124,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 {avgRating && <div style={{ textAlign: "center", color: "#6b5a3a", fontSize: "13px", fontWeight: 700, margin: "-2px 0 10px" }}>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"} de clientes · 100% originales</div>}
 <div className="gs-catbar" style={{ ...S.filterBar, gap: "14px" }}>
 <button style={S.filterBtnCategory(filter === "todos")} onClick={() => setFilter("todos")}>Todos</button>
-{combosActivos.length > 0 && <button style={S.filterBtnCategory(filter === "combos")} onClick={() => setFilter("combos")}>📦 Combos</button>}
+{combosActivos.length > 0 && <button className="gs-solo-compu" style={S.filterBtnCategory(filter === "combos")} onClick={() => setFilter("combos")}>📦 Combos</button>}
 <button style={S.filterBtnCategory(filter === "perfumes")} onClick={() => setFilter("perfumes")}>Perfumes</button>
 <button style={S.filterBtnCategory(filter === "decants")} onClick={() => setFilter("decants")}>Decant</button>
 <button style={S.filterBtnCategory(filter === "cosmeticos")} onClick={() => setFilter("cosmeticos")}>Cosméticos</button>
