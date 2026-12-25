@@ -110,7 +110,9 @@ const CYBER = {
 const NAVIDAD = {
   inicio: Date.parse("2026-12-01T00:00:00-03:00"),
   ultimoPedido: Date.parse("2026-12-21T23:59:59-03:00"),
-  fin: Date.parse("2026-12-25T00:00:00-03:00"),
+  // Se extendio hasta Ano Nuevo: del 25/12 al 31/12 el sitio sigue con el modo festivo, ya sin fecha de envio.
+  pasada: Date.parse("2026-12-25T00:00:00-03:00"),
+  fin: Date.parse("2027-01-01T00:00:00-03:00"),
   ultimoPedidoISO: "2026-12-21T23:59:59-03:00",
 };
 const REGALO_RANGOS = [
@@ -702,6 +704,7 @@ const [nowTick, setNowTick] = useState(() => Date.now());
 const cyberOn = nowTick >= CYBER.inicio && nowTick < CYBER.fin;
 const navidadOn = nowTick >= NAVIDAD.inicio && nowTick < NAVIDAD.fin;
 const navidadEnvioOk = nowTick < NAVIDAD.ultimoPedido;
+const navidadPasada = nowTick >= NAVIDAD.pasada;
 useEffect(() => {
   const t = setInterval(() => setNowTick(Date.now()), 60000);
   return () => clearInterval(t);
@@ -5777,7 +5780,7 @@ const bannerView = (navidadOn && cyberFase === "on")
   : navidadOn
   ? (navidadEnvioOk
     ? { bannerEnabled: true, estilo: "navidad", bannerTexto: "🎄 NAVIDAD EN ESENCIA · Último día para pedir con envío a todo el país: lunes 21/12 · te quedan", bannerFechaObjetivo: NAVIDAD.ultimoPedidoISO, bannerLink: "#regalosNavidad", bannerCtaLabel: "Ver regalos" }
-    : { bannerEnabled: true, estilo: "navidad", bannerTexto: "🎄 NAVIDAD EN ESENCIA · Envío gratis en Bahía Blanca · Regalá una Gift Card de último momento", bannerFechaObjetivo: null, bannerLink: "/?filtro=giftcards", bannerCtaLabel: "Ver Gift Cards" })
+    : { bannerEnabled: true, estilo: "navidad", bannerTexto: (navidadPasada ? "🎄 FELICES FIESTAS · Envío gratis en Bahía Blanca · Regalá una Gift Card para Año Nuevo" : "🎄 NAVIDAD EN ESENCIA · Envío gratis en Bahía Blanca · Regalá una Gift Card de último momento"), bannerFechaObjetivo: null, bannerLink: "/?filtro=giftcards", bannerCtaLabel: "Ver Gift Cards" })
   : bannerConfig;
 const bnNav = !!(bannerView && bannerView.estilo === "navidad");
 const bnFg = bnNav ? "#fff3d6" : "#0b0b0b";
@@ -5828,7 +5831,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 )}
 <style>{`@media (min-width: 701px) { .gs-top-banner { padding-left: 20px !important; padding-right: 520px !important; } .gs-banner-x { right: 482px !important; } } @media (max-width: 700px) { .gs-nav-cart-total { display: none !important; } .gs-nav { position: sticky !important; top: 0 !important; z-index: 80 !important; flex-wrap: wrap !important; row-gap: 8px !important; padding: 10px 12px !important; } .gs-nav-promo { display: none !important; position: static !important; left: auto !important; top: auto !important; transform: none !important; order: 3 !important; width: 100% !important; max-width: 100% !important; text-align: center !important; font-size: 11px !important; } .gs-nav-cart-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-nav-account-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-nav-instagram-btn { position: static !important; top: auto !important; right: auto !important; width: 36px !important; height: 36px !important; } .gs-nav-blog-btn { position: static !important; top: auto !important; right: auto !important; padding: 8px 12px !important; font-size: 13px !important; } .gs-mobile-cart-bar { display: flex !important; } .gs-search-bar-mobile { display: block !important; } .gs-search-bar-desktop { display: none !important; } } .gs-quick-chips::-webkit-scrollbar { display: none; } @supports (overflow: clip) { html, body { overflow-x: clip !important; overflow-y: visible !important; } } .gs-reviews-scroll { overflow: hidden; } .gs-reviews-track { display: flex; gap: 14px; width: max-content; animation: gsReviewsScroll 42s linear infinite; } .gs-reviews-scroll:hover .gs-reviews-track { animation-play-state: paused; } @keyframes gsReviewsScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } } .gs-review-card { flex-shrink: 0; width: 200px; background: #ffffff; border-radius: 10px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); border: 1px solid #e8ddc0; } .gs-review-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .gs-review-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #d4af37; flex-shrink: 0; } .gs-review-avatar-fallback { width: 36px; height: 36px; border-radius: 50%; background: #d4af37; color: #000; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; } .gs-review-name { font-weight: 700; color: #1a1a1a; font-size: 13px; line-height: 1.25; } .gs-review-city { font-size: 11px; color: #7a7a7a; } .gs-review-stars { color: #d4af37; font-size: 12px; margin-bottom: 6px; } .gs-review-text { color: #3a3a3a; font-size: 12.5px; font-style: italic; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }`}</style>
 <div style={S.nav} className="gs-nav">
-<div style={S.navPromo} className="gs-nav-promo"><span style={{ color: "#d4af37" }}>PERFUMES ORIGINALES</span> / <span style={{ color: "#ffffff" }}>{cyberOn ? (navidadOn ? "🎄 NAVIDAD + 🖤 BLACK FRIDAY: 10% OFF · 15% LLEVANDO 3 PERFUMES" : "🖤 BLACK FRIDAY: 10% OFF EN TODA LA TIENDA · 15% LLEVANDO 3 PERFUMES") : (navidadOn ? "🎄 NAVIDAD EN ESENCIA · ENVÍO GRATIS EN BAHÍA BLANCA" : "APROVECHA CODIGO PROMOCIONAL")}</span></div>
+<div style={S.navPromo} className="gs-nav-promo"><span style={{ color: "#d4af37" }}>PERFUMES ORIGINALES</span> / <span style={{ color: "#ffffff" }}>{cyberOn ? (navidadOn ? "🎄 NAVIDAD + 🖤 BLACK FRIDAY: 10% OFF · 15% LLEVANDO 3 PERFUMES" : "🖤 BLACK FRIDAY: 10% OFF EN TODA LA TIENDA · 15% LLEVANDO 3 PERFUMES") : (navidadOn ? (navidadPasada ? "🎄 FELICES FIESTAS · ENVÍO GRATIS EN BAHÍA BLANCA" : "🎄 NAVIDAD EN ESENCIA · ENVÍO GRATIS EN BAHÍA BLANCA") : "APROVECHA CODIGO PROMOCIONAL")}</span></div>
 <a href="https://www.instagram.com/esenciaperfumeria.bb/" target="_blank" rel="noopener noreferrer" style={S.navInstagramBtn} className="gs-nav-instagram-btn" aria-label="Instagram"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d4af37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.5" y2="6.5"></line></svg></a> <a href="/blog" style={S.navBlogBtn} className="gs-nav-blog-btn">Blog</a>
 <button onClick={() => { setAccountError(""); setShowAccountModal(true); }} style={S.navAccountBtn} className="gs-nav-account-btn">{user ? "Mi Cuenta" : "Ingresar"}</button>
 <button onClick={() => setShowCart(true)} style={S.navCartBtn} className="gs-nav-cart-btn">🛒 Carrito ({cart.reduce((a, i) => a + i.qty, 0)}){cart.length > 0 && <span className="gs-nav-cart-total"> · {formatPrice(finalTotal)}</span>}</button>
@@ -5976,7 +5979,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <div className="gs-hn-in">
 <div className="gs-hn-text">
 <h1 className="gs-hn-eyebrow">Perfumería en Bahía Blanca</h1>
-<div className="gs-hn-kicker">🎄 NAVIDAD EN ESENCIA</div>
+<div className="gs-hn-kicker">{navidadPasada ? "🎄 FELICES FIESTAS EN ESENCIA" : "🎄 NAVIDAD EN ESENCIA"}</div>
 <div className="gs-hn-title">{cyberOn ? <>{CYBER.pct}% OFF en todo<br /><span>{CYBER.pct3}% llevando {CYBER.min3} perfumes</span></> : <>{TRANSFERENCIA_PCT}% OFF<br /><span>en efectivo y transferencia</span></>}</div>
 <HeroCountdown target={cyberOn ? CYBER.fin : (navidadEnvioOk ? NAVIDAD.ultimoPedido : 0)} label={cyberOn ? "⚡ Black Friday termina en" : "🎄 Último pedido con envío al país en"} />
 <p className="gs-hn-sub">{cyberOn ? "Descuento ya aplicado en los precios, hasta el lunes 7/12 a las 23:59. " : "🎁 Neceser de regalo desde $150.000 · Gift Cards y combos para regalar. "}{navidadEnvioOk ? "Último pedido con envío a todo el país: lunes 21/12." : "Regalá una Gift Card de último momento."}</p>
@@ -6036,7 +6039,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 <p style={S.heroSub}>Más de 300 fragancias · Diseñador · Árabes · Nicho</p>
 <div style={S.heroTrustRow} className="gs-hero-trust-row">
 {cyberFase && <span style={{ ...S.heroTrustBadge, background: "rgba(212,175,55,0.22)", border: "1px solid #d4af37", color: "#f5e3a1", fontWeight: 800 }}>{cyberFase === "on" ? "🖤 Black Friday: " + CYBER.pct + "% OFF en todo · " + CYBER.pct3 + "% llevando " + CYBER.min3 + " perfumes" : "🖤 Black Friday del 25/11 al 7/12"}</span>}
-{navidadOn && <span style={{ ...S.heroTrustBadge, background: "rgba(138,26,43,0.45)", border: "1px solid #d4af37", color: "#fff3d6", fontWeight: 800 }}>{navidadEnvioOk ? "🎄 Navidad: último pedido con envío al país el lunes 21/12" : "🎄 Navidad: regalá una Gift Card"}</span>}
+{navidadOn && <span style={{ ...S.heroTrustBadge, background: "rgba(138,26,43,0.45)", border: "1px solid #d4af37", color: "#fff3d6", fontWeight: 800 }}>{navidadEnvioOk ? "🎄 Navidad: último pedido con envío al país el lunes 21/12" : (navidadPasada ? "🎄 Felices fiestas: regalá una Gift Card" : "🎄 Navidad: regalá una Gift Card")}</span>}
 <span style={S.heroTrustBadge}>✔ 100% Originales</span>
 <span style={S.heroTrustBadge}>🚚 Envío gratis en Bahía Blanca</span>
 <span style={S.heroTrustBadge}>📦 Envío gratis al país desde $350.000</span>
@@ -6095,7 +6098,7 @@ return (
 .gs-cb-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 12px;}
 @media(max-width:700px){.gs-cb-card{flex-basis:64vw;max-width:240px;}.gs-cb-arr{display:none;}.gs-cb-tabs{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;}.gs-cb-tabs button{flex:0 0 auto;}}
 `}</style>
-<div style={{ ...S.sectionTitle, fontSize: "20px", marginBottom: "6px", paddingBottom: "4px" }}>{navidadOn ? "🎁 Combos para regalar en Navidad" : "🎁 Combos y Ofertas"}</div>
+<div style={{ ...S.sectionTitle, fontSize: "20px", marginBottom: "6px", paddingBottom: "4px" }}>{navidadOn ? (navidadPasada ? "🎁 Combos para regalar en las fiestas" : "🎁 Combos para regalar en Navidad") : "🎁 Combos y Ofertas"}</div>
 <div style={{ textAlign: "center", color: "#5a4a3a", fontSize: "13.5px", marginBottom: "12px" }}>Packs armados por nosotros, con precio final de combo. Mirá las fotos reales de cada uno.</div>
 {tiposPresentes.length > 1 && (
 <div className="gs-cb-tabs">
