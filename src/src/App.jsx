@@ -5857,6 +5857,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 .gs-c-transf .s{display:none;}
 .gs-c-pill{display:none;}
 .gs-x-short{display:none;}
+.gs-dl,.gs-ds,.gs-dp{display:inline;}
 @media (max-width:700px){
 .gs-solo-compu{display:none !important;}
 .gs-nav{position:static !important;padding:8px 12px !important;row-gap:0 !important;}
@@ -5874,7 +5875,9 @@ div.gs-search-bar-desktop{display:block !important;position:sticky !important;to
 .product-grid .gs-c-price > span:nth-child(3){display:none !important;}
 .product-grid .gs-c-body .gs-c-name{font-size:13px !important;font-weight:600 !important;}
 .product-grid .add-cart-btn{min-height:42px;border-radius:10px !important;font-size:13px !important;font-weight:800 !important;transition:background .2s;}
-.product-grid .gs-c-dbtn{flex:1 1 calc(50% - 3px) !important;min-height:38px;border-radius:9px !important;font-size:12px !important;}
+.product-grid .gs-c-dbtn{flex:1 1 calc(50% - 3px) !important;min-width:0 !important;min-height:44px;border-radius:9px !important;font-size:12px !important;line-height:1.2 !important;padding:5px 2px !important;white-space:normal !important;overflow:hidden;}
+.gs-dl,.gs-dp{display:block !important;}.gs-ds{display:none !important;}
+.gs-dl{font-size:11px;opacity:.85;font-weight:600;}.gs-dp{font-size:13px;font-weight:800;}
 .gs-catbar button{min-height:40px;}
 .gs-rate-line{display:none !important;}
 .gs-x-long{display:none !important;}.gs-x-short{display:inline !important;}
@@ -6337,10 +6340,10 @@ return <ComboCard key={"g_" + c.id} c={c} fotos={fotos} lineas={lineas} lista={l
 <div className="gs-c-decant" style={{ marginTop: filter === "decants" ? "0" : "12px", borderTop: filter === "decants" ? "none" : "1px solid #2b2b2b", paddingTop: filter === "decants" ? "0" : "10px" }}>
 <div className="gs-c-decant-t" style={{ color: "#d4af37", fontSize: "13px", fontWeight: "bold", marginBottom: "6px" }}>Decant</div>
 {getDecantPrice5(product) && (
-<button className="gs-c-dbtn" style={{ ...S.btn, width: "100%", marginTop: "6px", background: "transparent", border: "1px solid #d4af37", color: "#d4af37" }} onClick={e => { e.preventDefault(); e.stopPropagation(); addDecantToCart(product, 5); flashAdded('d5' + product.id); }}>{addedKey === 'd5' + product.id ? '✓ Agregado' : '5ml · ' + formatPrice(priceCyber(product, getDecantPrice5(product)))}</button>
+<button className="gs-c-dbtn" style={{ ...S.btn, width: "100%", marginTop: "6px", background: "transparent", border: "1px solid #d4af37", color: "#d4af37" }} onClick={e => { e.preventDefault(); e.stopPropagation(); addDecantToCart(product, 5); flashAdded('d5' + product.id); }}>{addedKey === 'd5' + product.id ? '✓ Agregado' : <><span className="gs-dl">5ml</span><span className="gs-ds"> · </span><span className="gs-dp">{formatPrice(priceCyber(product, getDecantPrice5(product)))}</span></>}</button>
 )}
 {getDecantPrice10(product) && (
-<button className="gs-c-dbtn" style={{ ...S.btn, width: "100%", marginTop: "6px", background: "transparent", border: "1px solid #d4af37", color: "#d4af37" }} onClick={e => { e.preventDefault(); e.stopPropagation(); addDecantToCart(product, 10); flashAdded('d10' + product.id); }}>{addedKey === 'd10' + product.id ? '✓ Agregado' : '10ml · ' + formatPrice(priceCyber(product, getDecantPrice10(product)))}</button>
+<button className="gs-c-dbtn" style={{ ...S.btn, width: "100%", marginTop: "6px", background: "transparent", border: "1px solid #d4af37", color: "#d4af37" }} onClick={e => { e.preventDefault(); e.stopPropagation(); addDecantToCart(product, 10); flashAdded('d10' + product.id); }}>{addedKey === 'd10' + product.id ? '✓ Agregado' : <><span className="gs-dl">10ml</span><span className="gs-ds"> · </span><span className="gs-dp">{formatPrice(priceCyber(product, getDecantPrice10(product)))}</span></>}</button>
 )}
 </div>
 )}
