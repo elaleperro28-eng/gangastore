@@ -437,6 +437,24 @@ function ComboCard({ c, fotos, lineas, lista, ahorro, pct, fmt, opt, onAdd }) {
 
 // Fila horizontal que avanza sola, muy despacio (unos 12 px por segundo). Se frena al pasar el mouse, tocar o
 // arrastrar, y al llegar al final espera unos segundos y vuelve al principio. Respeta "reducir movimiento".
+// Texto largo recortado con "Ver mas" (notas olfativas y descripcion de la ficha)
+function TextoRecortable({ text, lines = 3, style }) {
+  const [open, setOpen] = useState(false);
+  const t = String(text || "");
+  const largo = t.length > lines * 38;
+  return (
+    <div>
+      <div style={{ ...style, ...(open || !largo ? {} : { display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", overflow: "hidden" }) }}>{t}</div>
+      {largo && <button type="button" onClick={() => setOpen(o => !o)} style={{ background: "none", border: "none", color: "#d4af37", fontSize: "13px", fontWeight: 700, padding: "6px 0 0", cursor: "pointer" }}>{open ? "Ver menos ▲" : "Ver más ▾"}</button>}
+    </div>
+  );
+}
+function NotasChips({ text }) {
+  const partes = String(text || "").split(/[,;·\n]+/).map(x => x.trim()).filter(Boolean);
+  return <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "2px" }}>{partes.map((n, i) => <span key={i} style={{ background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.45)", color: "#f5e3a1", borderRadius: "999px", padding: "4px 11px", fontSize: "12.5px", fontWeight: 600 }}>{n}</span>)}</div>;
+}
+const notasEsCorto = (t) => { const x = String(t || ""); return x.length <= 90 && !/[.:]/.test(x); };
+
 function CarruselLento({ className, children, velocidad = 12 }) {
   const ref = useRef(null);
   const pausa = useRef(false);
@@ -6576,7 +6594,7 @@ return pdpPhotos.length > 1 && (
 <button type="button" className="gs-pdp-info-toggle" onClick={() => setShowFullInfo(true)}>Descubrí {getProductName(selectedProduct)} acá ❤️</button>
 )}
 <div className={"gs-pdp-fullinfo" + (showFullInfo ? "" : " gs-mobile-collapsed")}>
-{(selectedProduct.marca || selectedProduct.genero || selectedProduct.tipoPerfume || selectedProduct.temporada || selectedProduct.duracion || selectedProduct.notas) && (
+{(selectedProduct.marca || selectedProduct.genero || selectedProduct.tipoPerfume || selectedProduct.temporada || selectedProduct.duracion) && (
 <div style={S.specsGrid}>
 {selectedProduct.marca && (
 <div style={S.specItem}><span style={S.specIcon}><SpecIcon name="marca" /></span><div><div style={S.specLabel}>Marca</div><div style={S.specValue}>{selectedProduct.marca}</div></div></div>
@@ -6593,35 +6611,38 @@ return pdpPhotos.length > 1 && (
 {selectedProduct.duracion && (
 <div style={S.specItem}><span style={S.specIcon}><SpecIcon name="duracion" /></span><div><div style={S.specLabel}>Duracion</div><div style={S.specValue}>{selectedProduct.duracion}</div></div></div>
 )}
-{selectedProduct.notas && (
-<div style={S.specItem}><span style={S.specIcon}><SpecIcon name="notas" /></span><div><div style={S.specLabel}>Notas olfativas</div><div style={S.specValue}>{selectedProduct.notas}</div></div></div>
+</div>
 )}
+{selectedProduct.notas && (
+<div style={{ margin: "0 0 14px", padding: "14px 16px", background: "#1a1a1a", border: "1px solid #2b2b2b", borderRadius: "12px" }}>
+<div style={{ ...S.specLabel, display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}><span style={S.specIcon}><SpecIcon name="notas" /></span>Notas olfativas</div>
+{notasEsCorto(selectedProduct.notas) ? <NotasChips text={selectedProduct.notas} /> : <TextoRecortable key={"n" + selectedProduct.id} text={selectedProduct.notas} lines={3} style={{ fontSize: "14px", color: "#e8e8e8", lineHeight: 1.55, fontWeight: 400 }} />}
 </div>
 )}
 {(selectedProduct.notasSalida || selectedProduct.notasCorazon || selectedProduct.notasFondo) && (
-<div style={{ marginTop: "16px", background: "#1a1a1a", border: "1px solid #2b2b2b", borderRadius: "10px", padding: "16px" }}>
-<div style={{ color: "#d4af37", fontWeight: "bold", fontSize: "14px", marginBottom: "12px" }}>Piramide Olfativa</div>
+<div style={{ marginTop: "16px", background: "#1a1a1a", border: "1px solid #2b2b2b", borderRadius: "10px", padding: "14px 16px" }}>
+<div style={{ color: "#d4af37", fontWeight: "bold", fontSize: "14px", marginBottom: "10px" }}>Piramide Olfativa</div>
 {selectedProduct.notasSalida && (
-<div style={{ marginBottom: "10px" }}>
-<div style={{ fontSize: "11px", color: "#8a8a8a", textTransform: "uppercase", letterSpacing: "0.05em" }}>Notas de salida</div>
-<div style={{ fontSize: "14px", color: "#fff" }}>{selectedProduct.notasSalida}</div>
+<div style={{ marginBottom: "12px" }}>
+<div style={{ fontSize: "11px", color: "#9a9a9a", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "4px" }}>Notas de salida</div>
+{/[.:]/.test(selectedProduct.notasSalida) ? <TextoRecortable key={"notasSalida" + selectedProduct.id} text={selectedProduct.notasSalida} lines={2} style={{ fontSize: "14px", color: "#e8e8e8", lineHeight: 1.5 }} /> : <NotasChips text={selectedProduct.notasSalida} />}
 </div>
 )}
 {selectedProduct.notasCorazon && (
-<div style={{ marginBottom: "10px" }}>
-<div style={{ fontSize: "11px", color: "#8a8a8a", textTransform: "uppercase", letterSpacing: "0.05em" }}>Notas de corazon</div>
-<div style={{ fontSize: "14px", color: "#fff" }}>{selectedProduct.notasCorazon}</div>
+<div style={{ marginBottom: "12px" }}>
+<div style={{ fontSize: "11px", color: "#9a9a9a", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "4px" }}>Notas de corazon</div>
+{/[.:]/.test(selectedProduct.notasCorazon) ? <TextoRecortable key={"notasCorazon" + selectedProduct.id} text={selectedProduct.notasCorazon} lines={2} style={{ fontSize: "14px", color: "#e8e8e8", lineHeight: 1.5 }} /> : <NotasChips text={selectedProduct.notasCorazon} />}
 </div>
 )}
 {selectedProduct.notasFondo && (
 <div>
 <div style={{ fontSize: "11px", color: "#8a8a8a", textTransform: "uppercase", letterSpacing: "0.05em" }}>Notas de fondo</div>
-<div style={{ fontSize: "14px", color: "#fff" }}>{selectedProduct.notasFondo}</div>
+{/[.:]/.test(selectedProduct.notasFondo) ? <TextoRecortable key={"notasFondo" + selectedProduct.id} text={selectedProduct.notasFondo} lines={2} style={{ fontSize: "14px", color: "#e8e8e8", lineHeight: 1.5 }} /> : <NotasChips text={selectedProduct.notasFondo} />}
 </div>
 )}
 </div>
 )}
-{selectedProduct.descripcion && <p style={{ color: "#bdbdbd", marginTop: "14px", lineHeight: "1.6" }}>{selectedProduct.descripcion}</p>}
+{selectedProduct.descripcion && <div style={{ marginTop: "14px" }}><TextoRecortable key={"d" + selectedProduct.id} text={selectedProduct.descripcion} lines={4} style={{ color: "#bdbdbd", lineHeight: "1.6", fontSize: "14.5px" }} /></div>}
 </div>
 {selectedProduct.inspiradoEn && !showSimilarInfo && (
 <button type="button" className="gs-pdp-info-toggle" onClick={() => setShowSimilarInfo(true)}>Descubrí a qué se parece ❤️</button>
