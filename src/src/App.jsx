@@ -454,10 +454,40 @@ function NotasChips({ text }) {
   return <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "2px" }}>{partes.map((n, i) => <span key={i} style={{ background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.45)", color: "#f5e3a1", borderRadius: "999px", padding: "4px 11px", fontSize: "12.5px", fontWeight: 600 }}>{n}</span>)}</div>;
 }
 // Notas cortas para mostrar directo en la tarjeta y en la ficha (sin abrir "Descubri...").
+const NOTAS_CONOCIDAS = ["bergamota","limón","naranja sanguina","naranja","mandarina","pomelo","lima","yuzu","manzana","pera","durazno","melocotón","maracuyá","frambuesa","frutilla","fresa","grosella negra","cassis","ananá","piña","coco","mango","lichi","cereza","ciruela","higo","dátil","melón","sandía","mora","arándano","frutas rojas","jengibre","cardamomo","canela","clavo de olor","pimienta rosa","pimienta negra","pimienta","azafrán","nuez moscada","anís","menta","albahaca","salvia","lavanda","geranio","romero","enebro","tomillo","flor de azahar","azahar","jazmín","rosa","lirio de los valles","lirio","iris","peonía","tuberosa","ylang ylang","magnolia","violeta","orquídea","fresia","gardenia","heliotropo","flores blancas","vainilla","haba tonka","caramelo","miel","chocolate","cacao","café","praliné","almendra","avellana","ámbar","almizcle","sándalo","pachulí","cedro","vetiver","oud","cuero","tabaco","incienso","mirra","benjuí","ládano","musgo de roble","musgo","maderas","madera","ambroxan","akigalawood","notas marinas","sal marina","algodón de azúcar","cítricos"];
+const normNota = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const extraerNotas = (texto) => {
+  const t = String(texto || "");
+  if (!t.trim()) return [];
+  // 1) Formato "Notas de salida: a, b. Notas de corazon: c..."
+  if (/notas?\s+de\s+(salida|cabeza|coraz|fondo|base)/i.test(t)) {
+    const trozos = t.split(/notas?\s+de\s+(?:salida|cabeza|coraz[oó]n|fondo|base)\s*:?/i).slice(1);
+    const l = [];
+    trozos.forEach(tr => tr.split(/,|;|\.|\s+y\s+|\s-\s|\n/).map(x => x.replace(/^[\s\-•]+/, "").trim()).filter(x => x && x.length <= 28).slice(0, 3).forEach(x => l.push(cap1(x))));
+    if (l.length) return [...new Set(l)].slice(0, 8);
+  }
+  // 2) Lista corta separada por comas
+  if (t.length <= 140 && !/[.:]/.test(t)) return [...new Set(t.split(/[,;·\n]+/).map(x => x.trim()).filter(x => x && x.length <= 28).map(cap1))].slice(0, 8);
+  // 3) Texto corrido: se buscan las notas conocidas en el orden en que aparecen
+  const n = normNota(t); const usados = []; const hallados = [];
+  [...NOTAS_CONOCIDAS].sort((a, b) => b.length - a.length).forEach(nota => {
+    const k = normNota(nota);
+    const re = new RegExp("(^|[^a-z])" + k.replace(/ /g, "\\s+") + "(?![a-z])", "g");
+    let m;
+    while ((m = re.exec(n))) {
+      const ini = m.index + m[1].length; const fin = ini + k.length;
+      if (usados.some(([a, b]) => ini < b && fin > a)) continue;
+      usados.push([ini, fin]); hallados.push({ ini, nota });
+      break;
+    }
+  });
+  return hallados.sort((a, b) => a.ini - b.ini).map(h => cap1(h.nota)).slice(0, 8);
+};
 const notasChipsDe = (p) => {
   const split = (t) => String(t || "").split(/[,;·\n]+/).map(x => x.trim()).filter(x => x && x.length <= 28);
-  let l = [...split(p.notasSalida), ...split(p.notasCorazon), ...split(p.notasFondo)];
-  if (l.length === 0) { const n = String(p.notas || ""); if (n && n.length <= 140 && !/[.:]/.test(n)) l = split(n); }
+  let l = [...split(p.notasSalida), ...split(p.notasCorazon), ...split(p.notasFondo)].map(cap1);
+  if (l.length === 0) l = extraerNotas(p.notas);
   return [...new Set(l)].slice(0, 8);
 };
 const notasEsCorto = (t) => { const x = String(t || ""); return x.length <= 90 && !/[.:]/.test(x); };
