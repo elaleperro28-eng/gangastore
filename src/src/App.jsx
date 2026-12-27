@@ -1152,26 +1152,34 @@ useEffect(() => {
 if (!isAdmin) { setPedidos([]); return; }
 const qPedidos = query(collection(db, "pedidos"), orderBy("createdAt", "desc"), limit(500));
 let primeraCarga = true;
-const conocidos = new Set();
+const estadoPrev = new Map();
+const avisados = new Set();
 const unsubPedidos = onSnapshot(qPedidos, (snap) => {
 setPedidos(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-// Aviso en vivo: cuando entra un pedido nuevo con el panel abierto suena un
-// aviso y aparece el cartel. (La primera carga no avisa: son los de antes.)
-const nuevos = snap.docs.filter(d => !conocidos.has(d.id));
-snap.docs.forEach(d => conocidos.add(d.id));
-if (primeraCarga) { primeraCarga = false; return; }
-const recien = nuevos.filter(d => !d.metadata.hasPendingWrites).map(d => d.data()).filter(p => p.estado === "pagado" || p.origen === "consulta_whatsapp");
+// Aviso en vivo: cuando entra un pedido pagado (o una consulta por WhatsApp), o cuando un
+// pedido ya existente pasa a "pagado" (ej: Nave lo acredita despues), suena un aviso y
+// aparece un cartel que queda hasta que lo cerras. (La primera carga no avisa: son los de antes.)
+if (primeraCarga) { primeraCarga = false; snap.docs.forEach(d => estadoPrev.set(d.id, d.data().estado || "")); return; }
+const recien = [];
+snap.docChanges().forEach(ch => {
+const d = ch.doc; const data = d.data(); const antes = estadoPrev.get(d.id);
+estadoPrev.set(d.id, data.estado || "");
+if (ch.type === "removed" || d.metadata.hasPendingWrites || avisados.has(d.id)) return;
+const ms = data.createdAt && data.createdAt.toMillis ? data.createdAt.toMillis() : Date.now();
+const esNuevo = antes === undefined && Date.now() - ms < 15 * 60 * 1000;
+const pagoAhora = antes !== undefined && antes !== "pagado" && data.estado === "pagado";
+if ((esNuevo && (data.estado === "pagado" || data.origen === "consulta_whatsapp")) || pagoAhora) { avisados.add(d.id); recien.push({ id: d.id, ...data }); }
+});
 if (recien.length === 0) return;
-try {
-const Ctx = window.AudioContext || window.webkitAudioContext;
-if (Ctx) { const ac = new Ctx(); [0, 0.22].forEach((t, i) => { const o = ac.createOscillator(); const g = ac.createGain(); o.frequency.value = i ? 1175 : 880; g.gain.value = 0.15; o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.18); }); }
-} catch (e) {}
-setNuevoPedidoAviso(recien[0].origen === "consulta_whatsapp" ? "💬 Nueva consulta por WhatsApp: " + (recien[0].nombre || "sin nombre") : (recien[0].nombre ? "🔔 Nuevo pedido pagado: " + recien[0].nombre : "🔔 Nuevo pedido pagado"));
-setTimeout(() => setNuevoPedidoAviso(""), 15000);
+avisoSonoro();
+const textoDe = (p) => p.origen === "consulta_whatsapp" ? "💬 Nueva consulta por WhatsApp: " + (p.nombre || "sin nombre") : (p.nombre ? "🔔 Nuevo pedido pagado: " + p.nombre : "🔔 Nuevo pedido pagado");
+recien.forEach(p => notificarNavegador("Esencia Perfumería", textoDe(p)));
+setAvisosVivos(prev => [...recien.map(p => ({ id: p.id, texto: textoDe(p) })), ...prev].slice(0, 5));
 }, (e) => console.error("PEDIDOS_LOAD_ERROR", e));
 return () => unsubPedidos();
 }, [isAdmin]);
-const [nuevoPedidoAviso, setNuevoPedidoAviso] = useState("");
+const [avisosVivos, setAvisosVivos] = useState([]);
+const [notifPerm, setNotifPerm] = useState(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
 // --- Stock automatico ---
 // Con el panel abierto, cada pedido pagado / enviado (o consulta marcada como vendida)
 // que sea posterior a la fecha de activacion descuenta las unidades de los productos que
@@ -1192,6 +1200,7 @@ stockProcesandoRef.current = true;
 (async () => {
 for (const ped of pendientes) {
 try {
+let movsOk = null;
 await runTransaction(db, async (tx) => {
 const pref = doc(db, "pedidos", ped.id);
 const ps = await tx.get(pref);
@@ -1222,8 +1231,11 @@ if (despues === 0 && d.disponibilidad !== "agotado") { patch.disponibilidad = "p
 tx.update(sn.ref, patch);
 movs.push({ id: ids[i], nombre: d.nombre || ids[i], antes, despues, qty: need[ids[i]] });
 });
+movsOk = movs;
 tx.update(pref, { stockDescontado: true, stockMovs: movs, stockDescontadoAt: serverTimestamp() });
 });
+const agot = (movsOk || []).filter(m => m.despues === 0);
+if (agot.length > 0) { avisoSonoro(); notificarNavegador("Producto pasó a Por pedido", agot.map(m => m.nombre).join(", ")); }
 } catch (e) { console.error("STOCK_AUTO_ERROR", ped.id, e); }
 }
 stockProcesandoRef.current = false;
@@ -2192,6 +2204,16 @@ return null;
 };
 
 const PLACEHOLDER_IMAGE_URL = "https://placehold.co/300x300?text=Sin+Imagen";
+// Avisos del panel admin: sonido corto y notificacion del navegador (si el admin la activo).
+const avisoSonoro = () => {
+try {
+const Ctx = window.AudioContext || window.webkitAudioContext;
+if (Ctx) { const ac = new Ctx(); [0, 0.22].forEach((t, i) => { const o = ac.createOscillator(); const g = ac.createGain(); o.frequency.value = i ? 1175 : 880; g.gain.value = 0.15; o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.18); }); }
+} catch (e) {}
+};
+const notificarNavegador = (titulo, cuerpo) => {
+try { if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification(titulo, { body: cuerpo || "" }); } catch (e) {}
+};
 const BULK_CSV_HEADERS = ["id", "nombre", "precio", "precioOriginal", "descripcion", "marca", "genero", "tipoPerfume", "temporada", "duracion", "notas", "disponibilidad", "diasHabiles", "imagen", "imageUrl", "foto2", "foto3", "inspiradoEn", "similitud", "stockBajo", "precioDecant5", "precioDecant10", "etiquetas", "notasSalida", "notasCorazon", "notasFondo"];
 const BULK_NUMERIC_FIELDS = ["precio", "precioOriginal", "similitud", "stockBajo", "precioDecant5", "precioDecant10"];
 const BULK_TEXT_FIELDS = ["descripcion", "marca", "genero", "tipoPerfume", "temporada", "duracion", "notas", "foto2", "foto3", "inspiradoEn", "notasSalida", "notasCorazon", "notasFondo"];
@@ -4427,9 +4449,25 @@ return (
 </div>
 <div style={{ maxWidth: "1040px", margin: "0 auto", padding: "20px 20px 60px", boxSizing: "border-box" }}>
 <h2 style={{ color: "#d4af37", margin: "0 0 14px", fontFamily: "'Playfair Display', serif" }}>Panel de Administracion</h2>
-{nuevoPedidoAviso && (
-<div style={{ background: "#d4af37", color: "#0b0b0b", fontWeight: 800, borderRadius: "10px", padding: "14px 18px", marginBottom: "16px" }}>{nuevoPedidoAviso}</div>
+{typeof Notification !== "undefined" && notifPerm === "default" && (
+<button onClick={async () => { try { const r = await Notification.requestPermission(); setNotifPerm(r); } catch (e) {} }} style={{ ...S.btnOutline, padding: "7px 12px", marginBottom: "14px", fontSize: "13px" }}>🔔 Activar avisos del navegador (pedidos y stock)</button>
 )}
+{avisosVivos.map(a => (
+<div key={a.id} style={{ background: "#d4af37", color: "#0b0b0b", fontWeight: 800, borderRadius: "10px", padding: "14px 18px", marginBottom: "12px", display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center" }}>
+<span>{a.texto}</span>
+<button onClick={() => setAvisosVivos(l => l.filter(x => x.id !== a.id))} style={{ background: "#0b0b0b", color: "#d4af37", border: "none", borderRadius: "6px", padding: "6px 12px", cursor: "pointer", fontWeight: 700 }}>Cerrar</button>
+</div>
+))}
+{pedidos.filter(p => !p.stockAvisoOk && Array.isArray(p.stockMovs) && p.stockMovs.some(m => Number(m.despues) <= 3)).slice(0, 6).map(p => (
+<div key={"sa" + p.id} style={{ background: "#2a1510", border: "2px solid #ff9a7a", color: "#ffe9e2", borderRadius: "10px", padding: "12px 16px", marginBottom: "12px", display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+<div style={{ lineHeight: 1.5, fontSize: "14px" }}>
+{p.stockMovs.filter(m => Number(m.despues) <= 3).map((m, i) => Number(m.despues) === 0
+? <div key={i}>📦 <strong>{m.nombre}</strong>: se vendió la última unidad y pasó a <strong>POR PEDIDO</strong>{p.nombre ? <span style={{ color: "#bdbdbd" }}> (compra de {p.nombre})</span> : null}</div>
+: <div key={i}>⚠️ <strong>{m.nombre}</strong>: quedan solo <strong>{m.despues}</strong> unidad{Number(m.despues) === 1 ? "" : "es"}</div>)}
+</div>
+<button onClick={async () => { try { await updateDoc(doc(db, "pedidos", p.id), { stockAvisoOk: true }); } catch (e) { alert("No se pudo marcar como visto. Probá de nuevo."); } }} style={{ background: "#ff9a7a", color: "#0b0b0b", border: "none", borderRadius: "6px", padding: "7px 14px", cursor: "pointer", fontWeight: 800 }}>Entendido</button>
+</div>
+))}
 <div style={{ display: "flex", gap: "6px", overflowX: "auto", borderBottom: "1px solid #2b2b2b", marginBottom: "20px", paddingBottom: "0", position: "sticky", top: 0, background: "#0f0f0f", zIndex: 20 }}>
 {ADMIN_TABS.map(([key, label]) => { const n = adminBadge(key); const on = adminTab === key; return (
 <button key={key} onClick={() => setAdminTab(key)} style={{ background: "transparent", color: on ? "#d4af37" : "#bdbdbd", border: "none", borderBottom: on ? "3px solid #d4af37" : "3px solid transparent", padding: "12px 16px", fontSize: "14px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>{label}{n > 0 ? <span style={{ marginLeft: "7px", background: "#d4af37", color: "#0b0b0b", borderRadius: "10px", padding: "1px 7px", fontSize: "11px" }}>{n}</span> : null}</button>
