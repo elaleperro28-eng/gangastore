@@ -1381,6 +1381,20 @@ const getPedidoMedioLabel = (p) => p.origen === "consulta_whatsapp" ? "Consulta 
 const pedidoSinGestionar = (p) => p.estado === "pagado" && !p.gestionado;
 // Consultas por WhatsApp que todavia no marcaste como vendidas / no concretadas.
 const consultaPendiente = (p) => p.origen === "consulta_whatsapp" && p.estado === "pendiente";
+// Seguimiento post-compra: ventas confirmadas (pagado / vendido) a las que todavia no se les aviso el envio,
+// y clientes a quienes ya les toca pedir la reseña (3 dias despues de entregado, o 6 despues de avisar el envio).
+const msDe = (t) => (t && t.toMillis ? t.toMillis() : 0);
+const esVentaConfirmada = (p) => p.origen !== "consulta_whatsapp" && (p.estado === "pagado" || p.estado === "vendido");
+const pedidoSinAvisoEnvio = (p) => esVentaConfirmada(p) && !p.envioAvisado && msDe(p.createdAt) > Date.now() - 21 * DIA_MS;
+const pedidoParaResena = (p) => esVentaConfirmada(p) && !p.resenaPedida && ((p.entregadoAt && Date.now() - msDe(p.entregadoAt) >= 3 * DIA_MS) || (!p.entregadoAt && p.envioAvisado && Date.now() - msDe(p.envioAvisado) >= 6 * DIA_MS));
+const waNumero = (tel) => {
+let d = String(tel || "").replace(/\D/g, "");
+if (!d) return null;
+if (d.startsWith("00")) d = d.slice(2);
+if (d.startsWith("54")) { if (!d.startsWith("549") && d.length === 12) d = "549" + d.slice(2); }
+else { d = d.replace(/^0/, ""); if (d.length === 10) d = "549" + d; else return null; }
+return d;
+};
 const setPedidoEstado = async (id, estado) => {
 try { await updateDoc(doc(db, "pedidos", id), { estado, estadoAt: serverTimestamp() }); }
 catch (e) { console.error("PEDIDO_ESTADO_ERROR", e); alert("No se pudo actualizar la consulta. Proba de nuevo."); }
@@ -1418,6 +1432,13 @@ const link = window.location.origin + "/opinar" + (p.nombre ? "?nombre=" + encod
 const msg = "Hola" + (primerNombre ? " " + primerNombre : "") + "! Gracias por tu compra en Esencia Perfumeria 💛 Nos encantaria conocer tu opinion sobre la atencion y la entrega de tu pedido. Nos ayudarias muchisimo si nos dejas tu reseña (con una foto de tu perfume) aca: " + link + " Y si tenes un minuto, tambien nos ayudas dejando tu opinion en Google: " + GOOGLE_REVIEW_URL;
 return "https://api.whatsapp.com/send?phone=" + d + "&text=" + encodeURIComponent(msg);
 };
+const waLinkEnvio = (p, seguimiento) => {
+const d = waNumero(p.telefono);
+if (!d) return null;
+const primerNombre = String(p.nombre || "").trim().split(/\s+/)[0] || "";
+const msg = "Hola" + (primerNombre ? " " + primerNombre : "") + "! 💛 Tu pedido de Esencia Perfumeria" + (p.orderId ? " " + p.orderId : "") + " ya salió" + (seguimiento ? ". Código de seguimiento: " + seguimiento : "") + ". Cualquier duda, escribinos por acá. ¡Gracias por tu compra!";
+return "https://api.whatsapp.com/send?phone=" + d + "&text=" + encodeURIComponent(msg);
+};
 const [pedidosSearch, setPedidosSearch] = useState("");
 const [pedidosFilterMedio, setPedidosFilterMedio] = useState("todos");
 const pedidosFiltrados = useMemo(() => {
@@ -1425,6 +1446,8 @@ const normalizar = (s) => (s || "").toString().toLowerCase().normalize("NFD").re
 const q = normalizar(pedidosSearch.trim());
 return pedidos.filter(p => {
 if (pedidosFilterMedio === "sin_gestionar") { if (!pedidoSinGestionar(p)) return false; }
+else if (pedidosFilterMedio === "sin_envio") { if (!pedidoSinAvisoEnvio(p)) return false; }
+else if (pedidosFilterMedio === "pedir_resena") { if (!pedidoParaResena(p)) return false; }
 else if (pedidosFilterMedio === "consulta_pendiente") { if (!consultaPendiente(p)) return false; }
 else if (pedidosFilterMedio !== "todos" && getPedidoMedioKey(p) !== pedidosFilterMedio) return false;
 if (q && !normalizar(p.nombre || "").includes(q)) return false;
@@ -2228,7 +2251,7 @@ const AROMAS = [
 { k: "dulce", e: "🍯", l: "Dulce / Gourmand", kw: ["caramelo", "chocolate", "cacao", "miel", "praline", "azucar", "gourmand", "toffee", "malvavisco", "galleta", "almendra", "avellana"] },
 { k: "cafe", e: "☕", l: "Café", kw: ["cafe", "espresso"] },
 { k: "coco", e: "🥥", l: "Coco", kw: ["coco"] },
-{ k: "amaderado", e: "🪵", l: "Amaderado", kw: ["amaderado", "amaderada", "sandalo", "cedro", "vetiver", "pachuli", "patchouli", "guayaco", "roble"] },
+{ k: "amaderado", e: "🪵", l: "Amaderado", kw: ["sandalo", "cedro", "vetiver", "pachuli", "patchouli", "guayaco", "roble"] },
 { k: "oud", e: "🕌", l: "Oud", kw: ["oud", "aoud", "agar"] },
 { k: "almizcle", e: "☁️", l: "Almizcle", kw: ["almizcle", "musk", "musc"] },
 { k: "especiado", e: "🌶️", l: "Especiado", kw: ["canela", "pimienta", "cardamomo", "jengibre", "clavo", "azafran", "especias", "especiado", "especiada", "nuez", "anis"] },
@@ -3075,6 +3098,17 @@ window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText +
 
 const handleMarkAvisoContacted = async (id) => {
 try { await updateDoc(doc(db, "avisosStock", id), { estado: "contactado" }); } catch (e) { console.error("AVISO_UPDATE_ERROR", e); }
+};
+const handleAvisarEnvio = async (p) => {
+const seg = window.prompt("Código de seguimiento del envío (opcional). Dejalo vacío si no tiene:", p.seguimiento || "");
+if (seg === null) return;
+const link = waLinkEnvio(p, seg.trim());
+if (!link) { alert("Revisá el formato del teléfono del cliente."); return; }
+window.open(link, "_blank");
+try { await updateDoc(doc(db, "pedidos", p.id), { envioAvisado: serverTimestamp(), seguimiento: seg.trim() || null }); } catch (e) { console.error("ENVIO_AVISADO_ERROR", e); alert("Se abrió WhatsApp, pero no se pudo guardar la marca de aviso."); }
+};
+const handleMarcarEntregado = async (p) => {
+try { await updateDoc(doc(db, "pedidos", p.id), { entregadoAt: serverTimestamp() }); } catch (e) { console.error("ENTREGADO_ERROR", e); alert("No se pudo marcar como entregado. Probá de nuevo."); }
 };
 const handleDeleteAviso = async (id) => {
 try { await deleteDoc(doc(db, "avisosStock", id)); } catch (e) { console.error("AVISO_DELETE_ERROR", e); }
@@ -4506,8 +4540,8 @@ return (
 }
 
 const ADMIN_TABS = [["inicio", "🏠 Inicio"], ["pedidos", "📋 Pedidos"], ["productos", "🛍️ Productos"], ["marketing", "📣 Marketing"], ["clientes", "👥 Clientes"], ["contenido", "📝 Contenido"], ["herramientas", "🧰 Herramientas"]];
-const PEDIDOS_FILTROS = [["todos", "Todos"], ["consulta_pendiente", "⏳ Consultas pendientes"], ["consulta", "💬 Consultas WhatsApp"], ["sin_gestionar", "🔔 Sin gestionar"], ["nave", "💳 Nave"], ["mercadopago", "Mercado Pago"], ["transferencia", "Transferencia"], ["efectivo", "Efectivo"]];
-const contarFiltroPedidos = (key) => pedidos.filter(p => key === "todos" ? true : key === "sin_gestionar" ? pedidoSinGestionar(p) : key === "consulta_pendiente" ? consultaPendiente(p) : getPedidoMedioKey(p) === key).length;
+const PEDIDOS_FILTROS = [["todos", "Todos"], ["consulta_pendiente", "⏳ Consultas pendientes"], ["consulta", "💬 Consultas WhatsApp"], ["sin_gestionar", "🔔 Sin gestionar"], ["sin_envio", "🚚 Sin avisar envío"], ["pedir_resena", "⭐ Pedir reseña"], ["nave", "💳 Nave"], ["mercadopago", "Mercado Pago"], ["transferencia", "Transferencia"], ["efectivo", "Efectivo"]];
+const contarFiltroPedidos = (key) => pedidos.filter(p => key === "todos" ? true : key === "sin_gestionar" ? pedidoSinGestionar(p) : key === "sin_envio" ? pedidoSinAvisoEnvio(p) : key === "pedir_resena" ? pedidoParaResena(p) : key === "consulta_pendiente" ? consultaPendiente(p) : getPedidoMedioKey(p) === key).length;
 const adminBadge = (key) => key === "pedidos" ? pedidos.filter(p => consultaPendiente(p) || pedidoSinGestionar(p)).length : key === "clientes" ? (resenas.filter(r => r.estado === "pendiente").length + avisosStock.filter(a => a.estado !== "contactado").length) : 0;
 if (page === "admin" && isAdmin) {
 return (
@@ -4523,6 +4557,12 @@ return (
 {typeof Notification !== "undefined" && notifPerm === "default" && (
 <button onClick={async () => { try { const r = await Notification.requestPermission(); setNotifPerm(r); } catch (e) {} }} style={{ ...S.btnOutline, padding: "7px 12px", marginBottom: "14px", fontSize: "13px" }}>🔔 Activar avisos del navegador (pedidos y stock)</button>
 )}
+{(() => { const g = {}; avisosStock.filter(a => a.estado !== "contactado").forEach(a => { const pr = products.find(x => x.id === a.productId); if (pr && getProductDisp(pr) === "stock" && Number(getProductPrice(pr)) > 0) { (g[pr.id] = g[pr.id] || { pr, n: 0 }).n++; } }); return Object.values(g).slice(0, 4).map(({ pr, n }) => (
+<div key={"av" + pr.id} style={{ background: "#10241a", border: "2px solid #25D366", color: "#e6ffe9", borderRadius: "10px", padding: "12px 16px", marginBottom: "12px", display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+<span style={{ fontSize: "14px", lineHeight: 1.5 }}>🔔 <strong>{getProductName(pr)}</strong> ya volvió a stock y hay <strong>{n}</strong> cliente{n === 1 ? "" : "s"} esperando el aviso.</span>
+<button onClick={() => { setAdminTab("clientes"); setAdminSub(x => ({ ...x, clientes: "stock" })); }} style={{ background: "#25D366", color: "#0b0b0b", border: "none", borderRadius: "6px", padding: "7px 14px", cursor: "pointer", fontWeight: 800 }}>Avisarles</button>
+</div>
+)); })()}
 {avisosVivos.map(a => (
 <div key={a.id} style={{ background: "#d4af37", color: "#0b0b0b", fontWeight: 800, borderRadius: "10px", padding: "14px 18px", marginBottom: "12px", display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "center" }}>
 <span>{a.texto}</span>
@@ -4579,6 +4619,8 @@ const nSinGest = pedidos.filter(pedidoSinGestionar).length;
 const nConsultas = pedidos.filter(consultaPendiente).length;
 const nResenas = resenas.filter(r => r.estado === "pendiente").length;
 const nAvisos = avisosStock.filter(a => a.estado !== "contactado").length;
+const nSinEnvio = pedidos.filter(pedidoSinAvisoEnvio).length;
+const nParaResena = pedidos.filter(pedidoParaResena).length;
 const nAgotados = lista.filter(p => getProductDisp(p) === "agotado").length;
 const nPedido = lista.filter(p => getProductDisp(p) === "pedido").length;
 const nStock = lista.filter(p => getProductDisp(p) === "stock").length;
@@ -4605,6 +4647,8 @@ return (
 {tile(nConsultas, "Consultas de WhatsApp pendientes", "#25D366", () => { setAdminTab("pedidos"); setPedidosFilterMedio("consulta_pendiente"); })}
 {tile(nResenas, "Reseñas por aprobar", "#d4af37", () => { setAdminTab("clientes"); setAdminSub(x => ({ ...x, clientes: "resenas" })); })}
 {tile(nAvisos, "Clientes esperando aviso de stock", "#d4af37", () => { setAdminTab("clientes"); setAdminSub(x => ({ ...x, clientes: "stock" })); })}
+{tile(nSinEnvio, "Pedidos pagados sin avisar el envío", "#d4af37", () => { setAdminTab("pedidos"); setPedidosFilterMedio("sin_envio"); })}
+{tile(nParaResena, "Clientes a quienes pedir reseña", "#25D366", () => { setAdminTab("pedidos"); setPedidosFilterMedio("pedir_resena"); })}
 </div>
 <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
 {tile(nStock, "Productos en stock", "#9ddb9d", () => irLista("stock"), true)}
@@ -4843,6 +4887,14 @@ return (
 {fila("Pedido N°", p.orderId || p.id)}
 {wa && <a href={wa} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: "8px", background: "#25D366", color: "#fff", padding: "9px 14px", borderRadius: "6px", textDecoration: "none", fontSize: "13px", fontWeight: 700 }}>💬 Escribirle por WhatsApp</a>}
 {!esConsulta && p.estado !== "no_concreto" && waLinkResena(p) && <div style={{ marginTop: "8px" }}><a href={waLinkResena(p)} target="_blank" rel="noreferrer" onClick={() => { updateDoc(doc(db, "pedidos", p.id), { resenaPedida: serverTimestamp() }).catch(e => console.error("RESENA_PEDIDA_ERROR", e)); }} style={{ display: "inline-block", background: "transparent", color: "#d4af37", border: "1px solid #d4af37", padding: "8px 14px", borderRadius: "6px", textDecoration: "none", fontSize: "13px", fontWeight: 700 }}>⭐ Pedirle una reseña por WhatsApp</a>{p.resenaPedida && <span style={{ color: "#9ddb9d", fontSize: "12px", marginLeft: "10px" }}>Ya se le pidió</span>}</div>}
+{esVentaConfirmada(p) && (
+<div style={{ marginTop: "8px", display: "flex", gap: "8px", flexWrap: "wrap" }}>
+{waLinkEnvio(p) && <button onClick={() => handleAvisarEnvio(p)} style={{ background: "transparent", color: "#d4af37", border: "1px solid #d4af37", padding: "8px 14px", borderRadius: "6px", cursor: "pointer", fontSize: "13px", fontWeight: 700 }}>{p.envioAvisado ? "🚚 Volver a avisar el envío" : "🚚 Avisar que salió el envío"}</button>}
+{!p.entregadoAt && <button onClick={() => handleMarcarEntregado(p)} style={{ background: "transparent", color: "#e8ddc0", border: "1px solid #3a3a3a", padding: "8px 14px", borderRadius: "6px", cursor: "pointer", fontSize: "13px", fontWeight: 700 }}>📦 Marcar entregado</button>}
+</div>
+)}
+{p.envioAvisado && <div style={{ color: "#9ddb9d", fontSize: "12.5px", marginTop: "6px" }}>🚚 Envío avisado{p.envioAvisado.toDate ? " el " + p.envioAvisado.toDate().toLocaleDateString("es-AR") : ""}{p.seguimiento ? " · seguimiento: " + p.seguimiento : ""}</div>}
+{p.entregadoAt && <div style={{ color: "#9ddb9d", fontSize: "12.5px", marginTop: "4px" }}>📦 Entregado{p.entregadoAt.toDate ? " el " + p.entregadoAt.toDate().toLocaleDateString("es-AR") : ""}</div>}
 {!wa && p.telefono && <div style={{ color: "#bdbdbd", fontSize: "12px", marginTop: "6px" }}>Revisá el formato del teléfono para abrir WhatsApp.</div>}
 {items.some(it => esGiftCard(it)) && (
 <div style={{ marginTop: "10px", background: "#10241a", border: "1px solid #25D366", borderRadius: "8px", padding: "10px 12px", fontSize: "13px", color: "#25D366", fontWeight: 700 }}>🎁 Este pedido incluye una Gift Card: enviarle la tarjeta al cliente.</div>
@@ -5989,29 +6041,58 @@ style={{ ...S.btn, width: "100%", padding: "10px", background: "#25D366", color:
 ))}
 </>
 )}
-{adminTab === "clientes" && adminSub.clientes === "stock" && (
-<>
-<div style={{ marginTop: "40px" }}>
-<h2 style={{ color: "#d4af37", marginBottom: "16px", fontFamily: "'Playfair Display', serif" }}>🔔 Avisos de "Volvió el Stock"</h2>
-{avisosStock.length === 0 ? (
-<p style={{ color: "#9a9a9a" }}>Todavia no hay clientes esperando un aviso de stock.</p>
-) : (
-avisosStock.map(a => (
-<div key={a.id} style={{ ...S.adminCard, marginBottom: "12px", display: "flex", gap: "16px", alignItems: "center", opacity: a.estado === "contactado" ? 0.55 : 1 }}>
-<div style={{ flex: 1 }}>
+{adminTab === "clientes" && adminSub.clientes === "stock" && (() => {
+const prodDe = (a) => products.find(x => x.id === a.productId);
+const listo = (a) => { const pr = prodDe(a); return a.estado !== "contactado" && !!pr && getProductDisp(pr) === "stock" && Number(getProductPrice(pr)) > 0; };
+const listos = avisosStock.filter(listo);
+const resto = avisosStock.filter(a => !listo(a)).sort((x, y) => (x.estado === "contactado" ? 1 : 0) - (y.estado === "contactado" ? 1 : 0));
+const grupos = {};
+listos.forEach(a => { (grupos[a.productId] = grupos[a.productId] || []).push(a); });
+const linkAviso = (a) => {
+const pr = prodDe(a);
+const d = waNumero(a.telefono) || String(a.telefono || "").replace(/\D/g, "");
+const url = window.location.origin + (pr ? productUrl(pr) : "");
+return "https://api.whatsapp.com/send?phone=" + d + "&text=" + encodeURIComponent("Hola! Te escribo de Esencia Perfumeria porque volvió el stock de " + (a.productName || "tu perfume") + " que estabas esperando. Podés verlo acá: " + url);
+};
+const tarjeta = (a) => (
+<div key={a.id} style={{ ...S.adminCard, marginBottom: "10px", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap", opacity: a.estado === "contactado" ? 0.55 : 1 }}>
+<div style={{ flex: 1, minWidth: "200px" }}>
 <strong>{a.productName || "Producto"}</strong>
-<div style={{ color: "#bdbdbd", fontSize: "13px" }}>WhatsApp: {a.telefono}{a.email ? ` · ${a.email}` : ""}</div>
+<div style={{ color: "#bdbdbd", fontSize: "13px" }}>WhatsApp: {a.telefono}{a.email ? " · " + a.email : ""}</div>
 <div style={{ color: a.estado === "contactado" ? "#9ddb9d" : "#e0b84a", fontSize: "12px", fontWeight: "700" }}>{a.estado === "contactado" ? "Ya avisado" : "Pendiente de avisar"}</div>
 </div>
-<a href={`https://api.whatsapp.com/send?phone=${(a.telefono || "").replace(/\D/g, "")}&text=${encodeURIComponent("Hola! Te escribo de Esencia Perfumeria porque volvio el stock de " + (a.productName || "tu perfume") + " que estabas esperando.")}`} target="_blank" rel="noreferrer" style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14px", borderRadius: "6px", textDecoration: "none", fontSize: "13px", fontWeight: "700" }}>WhatsApp</a>
+<a href={linkAviso(a)} target="_blank" rel="noreferrer" onClick={() => { if (a.estado !== "contactado") handleMarkAvisoContacted(a.id); }} style={{ background: "#25D366", color: "#fff", border: "none", padding: "8px 14px", borderRadius: "6px", textDecoration: "none", fontSize: "13px", fontWeight: 700 }}>💬 Avisar por WhatsApp</a>
 {a.estado !== "contactado" && <button onClick={() => handleMarkAvisoContacted(a.id)} style={{ ...S.btnOutline, padding: "8px 14px", fontSize: "13px" }}>Marcar avisado</button>}
 <button onClick={() => handleDeleteAviso(a.id)} style={{ background: "#cc0000", color: "#fff", border: "none", padding: "8px 14px", borderRadius: "6px", cursor: "pointer" }}>Eliminar</button>
 </div>
-))
+);
+return (
+<>
+<div style={{ marginTop: "40px" }}>
+<h2 style={{ color: "#d4af37", marginBottom: "6px", fontFamily: "'Playfair Display', serif" }}>🔔 Avisos de "Volvió el Stock"</h2>
+<p style={{ color: "#9a9a9a", fontSize: "13px", marginTop: 0, marginBottom: "16px" }}>Los clientes que dejaron su WhatsApp para que les avises cuando vuelva un producto. Apenas el producto pasa a "En stock", aparece abajo en verde con el mensaje listo para mandar.</p>
+{avisosStock.length === 0 && <p style={{ color: "#9a9a9a" }}>Todavia no hay clientes esperando un aviso de stock.</p>}
+{listos.length > 0 && (
+<div style={{ marginBottom: "26px" }}>
+<h3 style={{ color: "#25D366", margin: "0 0 10px" }}>✅ Ya volvieron: avisales ahora ({listos.length})</h3>
+{Object.values(grupos).map(g => (
+<div key={g[0].productId} style={{ marginBottom: "14px" }}>
+<div style={{ color: "#fff", fontWeight: 700, marginBottom: "6px" }}>{g[0].productName || getProductName(prodDe(g[0]))} · {g.length} cliente{g.length === 1 ? "" : "s"}</div>
+{g.map(tarjeta)}
+</div>
+))}
+</div>
+)}
+{resto.length > 0 && (
+<div>
+<h3 style={{ color: "#bdbdbd", margin: "0 0 10px" }}>⏳ Esperando que vuelva el producto / ya avisados ({resto.length})</h3>
+{resto.map(tarjeta)}
+</div>
 )}
 </div>
 </>
-)}
+);
+})()}
 {adminTab === "contenido" && (
 <>
 <div style={{ marginTop: "40px" }}>
@@ -6336,6 +6417,22 @@ const searchBox = () => (
 <svg style={{ ...S.searchIconSvg, left: "17px", opacity: 0.75 }} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
 <input type="text" placeholder="Buscá tu perfume: Sauvage, Lattafa, dulce, árabe..." value={searchQuery} onChange={e => { setSearchQuery(e.target.value); setSearchOpen(true); }} onFocus={() => setSearchOpen(true)} onBlur={() => setTimeout(() => setSearchOpen(false), 150)} onKeyDown={e => { if (e.key === "Enter") { setSearchOpen(false); e.target.blur(); document.getElementById("productsSection")?.scrollIntoView({ behavior: "smooth" }); } else if (e.key === "Escape") { setSearchOpen(false); } }} autoComplete="off" aria-label="Buscar perfumes" style={{ ...S.searchInput, padding: "14px 42px 14px 46px", fontSize: "16px", borderRadius: "30px", border: "2px solid #d4af37", background: "#ffffff", color: "#111111" }} />
 {searchQuery && <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => { setSearchQuery(""); setSearchOpen(false); }} aria-label="Borrar búsqueda" style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", color: "#9a9a9a", fontSize: "16px", cursor: "pointer", padding: "4px", lineHeight: 1 }}>✕</button>}
+{searchOpen && searchQuery.trim().length === 0 && (() => {
+const cuenta = {};
+products.forEach(pp => { if (isPerfume(pp) && getProductPrice(pp) > 0 && pp.marca) { const m = String(pp.marca).trim(); if (m) cuenta[m] = (cuenta[m] || 0) + 1; } });
+const marcasTop = Object.entries(cuenta).sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]);
+const sugeridas = [...marcasTop, "vainilla", "dulce", "fresco", "hombre", "mujer", "árabe"];
+return (
+<div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, right: 0, zIndex: 70, background: "#141414", border: "1px solid rgba(212,175,55,0.45)", borderRadius: "14px", boxShadow: "0 14px 34px rgba(0,0,0,0.55)", padding: "12px", textAlign: "left" }}>
+<div style={{ color: "#9a9a9a", fontSize: "12px", marginBottom: "8px" }}>Búsquedas populares</div>
+<div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+{sugeridas.map(t => (
+<button key={t} type="button" onMouseDown={e => e.preventDefault()} onClick={() => { setSearchQuery(t); setSearchOpen(true); }} style={{ background: "rgba(212,175,55,0.12)", color: "#f0d98a", border: "1px solid rgba(212,175,55,0.4)", borderRadius: "999px", padding: "7px 13px", fontSize: "13px", cursor: "pointer", fontWeight: 600 }}>{t}</button>
+))}
+</div>
+</div>
+);
+})()}
 {searchOpen && searchQuery.trim().length >= 2 && filteredProducts.length > 0 && (
 <div role="listbox" style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, right: 0, zIndex: 70, background: "#141414", border: "1px solid rgba(212,175,55,0.45)", borderRadius: "14px", boxShadow: "0 14px 34px rgba(0,0,0,0.55)", overflow: "hidden", textAlign: "left" }}>
 {filteredProducts.slice(0, 6).map(sp => (
