@@ -4878,7 +4878,7 @@ const f = [];
 const img = getProductImage(p);
 if (!img || img === PLACEHOLDER_IMAGE_URL) f.push("Sin foto");
 if (!(Number(getProductPrice(p)) > 0)) f.push("Sin precio");
-if (esGiftCard(p)) return f;
+if (p.__combo || esGiftCard(p)) return f;
 if (!String(p.descripcion || "").trim()) f.push("Sin descripción");
 if (isPerfume(p)) {
 if (!String(p.notas || "").trim() && !p.notasSalida && !p.notasCorazon && !p.notasFondo) f.push("Sin notas");
@@ -4888,9 +4888,12 @@ if (!p.genero) f.push("Sin género");
 return f;
 };
 const unidadesDe = (p) => (p.unidades === null || p.unidades === undefined || p.unidades === "" || !isFinite(Number(p.unidades))) ? null : Number(p.unidades);
-const catDe = (p) => esGiftCard(p) ? "giftcards" : isPerfume(p) ? "perfumes" : "otros";
-const base = adminProductsList;
+const catDe = (p) => p.__combo ? "combos" : esGiftCard(p) ? "giftcards" : isPerfume(p) ? "perfumes" : "otros";
+const comboFilas = combos.map(c => { const ls = comboLineasDe(c, adminProductsList); const fotos = comboFotosDe(c, ls); return { id: "combo_" + c.id, __combo: c, __lineas: ls, nombre: "📦 " + (c.nombre || "Combo"), precio: Number(c.precioCombo) || 0, imageUrl: fotos[0] || "", disponibilidad: c.agotado ? "agotado" : "stock", marca: "Combo" }; });
+const base = [...adminProductsList, ...comboFilas];
+const esComboId = (id) => { const x = base.find(b => b.id === id); return !!(x && x.__combo); };
 const cuenta = {
+combos: comboFilas.length,
 todos: base.length,
 disponibles: base.filter(p => getProductDisp(p) !== "agotado").length,
 stock: base.filter(p => getProductDisp(p) === "stock").length,
@@ -4899,7 +4902,7 @@ agotado: base.filter(p => getProductDisp(p) === "agotado").length,
 incompletos: base.filter(p => faltantesDe(p).length > 0).length,
 bajo: base.filter(p => { const u = unidadesDe(p); return u !== null && u > 0 && u <= 3; }).length,
 };
-const FILTROS = [["disponibles", "✅ En stock + Por pedido"], ["stock", "En stock"], ["pedido", "Por pedido"], ["agotado", "Agotados"], ["bajo", "📉 Stock bajo (1 a 3)"], ["incompletos", "⚠️ Fichas incompletas"], ["todos", "Todos"]];
+const FILTROS = [["disponibles", "✅ En stock + Por pedido"], ["combos", "📦 Combos"], ["stock", "En stock"], ["pedido", "Por pedido"], ["agotado", "Agotados"], ["bajo", "📉 Stock bajo (1 a 3)"], ["incompletos", "⚠️ Fichas incompletas"], ["todos", "Todos"]];
 const marcas = [...new Set(base.map(p => (p.marca || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 let lista = base.filter(p => {
 const d = getProductDisp(p);
@@ -4907,6 +4910,7 @@ if (adminLF === "disponibles" && d === "agotado") return false;
 if (adminLF === "stock" && d !== "stock") return false;
 if (adminLF === "pedido" && d !== "pedido") return false;
 if (adminLF === "agotado" && d !== "agotado") return false;
+if (adminLF === "combos" && !p.__combo) return false;
 if (adminLF === "incompletos" && faltantesDe(p).length === 0) return false;
 if (adminLF === "bajo") { const u = unidadesDe(p); if (!(u !== null && u > 0 && u <= 3)) return false; }
 if (adminCat !== "todas" && catDe(p) !== adminCat) return false;
@@ -4937,6 +4941,7 @@ const p = base.find(x => x.id === id); const e = adminEdit[id];
 if (!p || !e) return null;
 const precio = Number(e.precio);
 if (!(precio > 0)) return { error: getProductName(p) + ": el precio tiene que ser mayor a 0" };
+if (p.__combo) return { id, nombre: getProductName(p), patch: { precioCombo: precio, agotado: e.disp === "agotado" } };
 const uniTxt = String(e.uni === undefined ? "" : e.uni).trim();
 if (uniTxt !== "" && !(Number(uniTxt) >= 0)) return { error: getProductName(p) + ": las unidades tienen que ser 0 o más" };
 return { id, nombre: getProductName(p), patch: { precio, disponibilidad: e.disp, diasHabiles: e.disp === "pedido" ? (String(e.dias || "").trim() || "3") : null, unidades: uniTxt === "" ? null : Math.floor(Number(uniTxt)) } };
@@ -4946,7 +4951,7 @@ setAdminBusy(true);
 let ok = 0; const errores = [];
 for (let i = 0; i < items.length; i += 10) {
 await Promise.all(items.slice(i, i + 10).map(async it => {
-try { await updateDoc(doc(db, "productos", it.id), it.patch); ok++; }
+try { await updateDoc(esComboId(it.id) ? doc(db, "combos", it.id.slice(6)) : doc(db, "productos", it.id), it.patch); ok++; }
 catch (e) { console.error("ADMIN_LISTA_ERROR", it.id, e); errores.push(it.nombre); }
 }));
 }
@@ -4967,7 +4972,7 @@ const etiqueta = disp === "stock" ? "EN STOCK" : disp === "pedido" ? "POR PEDIDO
 let dias = null;
 if (disp === "pedido") { dias = prompt("¿Cuántos días hábiles de demora? (ej: 3 o 5-7)", "3"); if (dias === null) return; dias = String(dias).trim() || "3"; }
 if (!confirm("Vas a pasar " + selIds.length + " producto(s) a " + etiqueta + ". ¿Confirmás?")) return;
-const items = selIds.map(id => ({ id, nombre: getProductName(base.find(p => p.id === id)), patch: { disponibilidad: disp, diasHabiles: disp === "pedido" ? dias : null } }));
+const items = selIds.map(id => ({ id, nombre: getProductName(base.find(p => p.id === id)), patch: esComboId(id) ? { agotado: disp === "agotado" } : { disponibilidad: disp, diasHabiles: disp === "pedido" ? dias : null } }));
 const { ok, errores } = await aplicarLote(items);
 setAdminSel({}); setAdminEdit(m => { const out = { ...m }; items.forEach(it => delete out[it.id]); return out; });
 setAdminMsg(errores.length ? "⚠️ Se actualizaron " + ok + " y fallaron: " + errores.join(", ") : "✅ " + ok + " producto(s) pasaron a " + etiqueta.toLowerCase() + ".");
@@ -4978,7 +4983,9 @@ const r = prompt("¿Cuántas unidades tiene cada uno de los " + selIds.length + 
 if (r === null) return;
 const n = Math.floor(Number(String(r).trim()));
 if (!(n >= 0)) { alert("Escribí un número de 0 en adelante."); return; }
-const items = selIds.map(id => { const p = base.find(x => x.id === id); const patch = { unidades: n }; if (getProductDisp(p) !== "agotado") { patch.disponibilidad = n > 0 ? "stock" : "pedido"; patch.diasHabiles = n > 0 ? null : (p.diasHabiles || "3"); } return { id, nombre: getProductName(p), patch }; });
+const idsP = selIds.filter(id => !esComboId(id));
+if (idsP.length === 0) { alert("Los combos no llevan unidades: se arman con productos."); return; }
+const items = idsP.map(id => { const p = base.find(x => x.id === id); const patch = { unidades: n }; if (getProductDisp(p) !== "agotado") { patch.disponibilidad = n > 0 ? "stock" : "pedido"; patch.diasHabiles = n > 0 ? null : (p.diasHabiles || "3"); } return { id, nombre: getProductName(p), patch }; });
 const { ok, errores } = await aplicarLote(items);
 setAdminSel({}); setAdminEdit(m => { const out = { ...m }; items.forEach(it => delete out[it.id]); return out; });
 setAdminMsg(errores.length ? "⚠️ Se actualizaron " + ok + " y fallaron: " + errores.join(", ") : "✅ " + ok + " producto(s) con " + n + " unidad(es) cargada(s).");
@@ -4986,7 +4993,9 @@ setAdminMsg(errores.length ? "⚠️ Se actualizaron " + ok + " y fallaron: " + 
 const quitarControlSel = async () => {
 if (selIds.length === 0) return;
 if (!confirm("Los " + selIds.length + " producto(s) seleccionados dejan de descontar stock solos (vuelven a manejarse a mano). ¿Confirmás?")) return;
-const items = selIds.map(id => ({ id, nombre: getProductName(base.find(p => p.id === id)), patch: { unidades: null } }));
+const idsP = selIds.filter(id => !esComboId(id));
+if (idsP.length === 0) { alert("Los combos no llevan unidades: se arman con productos."); return; }
+const items = idsP.map(id => ({ id, nombre: getProductName(base.find(p => p.id === id)), patch: { unidades: null } }));
 const { ok, errores } = await aplicarLote(items);
 setAdminSel({}); setAdminEdit(m => { const out = { ...m }; items.forEach(it => delete out[it.id]); return out; });
 setAdminMsg(errores.length ? "⚠️ Se actualizaron " + ok + " y fallaron: " + errores.join(", ") : "✅ " + ok + " producto(s) sin control automático de unidades.");
@@ -5009,6 +5018,7 @@ if (!isFinite(pct) || pct === 0 || Math.abs(pct) > 50) { alert("Escribí un porc
 const redondear = (n) => Math.round(n / 100) * 100;
 const items = selIds.map(id => {
 const p = base.find(x => x.id === id);
+if (p.__combo) { const pc = { precioCombo: redondear(Number(p.__combo.precioCombo) * (1 + pct / 100)) }; if (Number(p.__combo.precioLista) > 0) pc.precioLista = redondear(Number(p.__combo.precioLista) * (1 + pct / 100)); return { id, nombre: getProductName(p), patch: pc, antes: p }; }
 const patch = { precio: redondear(Number(getProductPrice(p)) * (1 + pct / 100)) };
 if (Number(p.precioOriginal) > 0) patch.precioOriginal = redondear(Number(p.precioOriginal) * (1 + pct / 100));
 if (Number(p.precioDecant5) > 0) patch.precioDecant5 = redondear(Number(p.precioDecant5) * (1 + pct / 100));
@@ -5016,10 +5026,10 @@ if (Number(p.precioDecant10) > 0) patch.precioDecant10 = redondear(Number(p.prec
 return { id, nombre: getProductName(p), patch, antes: p };
 });
 if (!confirm("Vas a " + (pct > 0 ? "subir " : "bajar ") + Math.abs(pct) + "% el precio de " + items.length + " producto(s) (y su precio tachado y decants, redondeado a $100). Se descarga un respaldo con los precios anteriores. ¿Confirmás?")) return;
-try { downloadCSVFile([["id", "nombre", "precio", "precioOriginal", "precioDecant5", "precioDecant10"], ...items.map(it => [it.id, it.nombre, it.antes.precio ?? "", it.antes.precioOriginal ?? "", it.antes.precioDecant5 ?? "", it.antes.precioDecant10 ?? ""])], "respaldo_precios_seleccion_" + new Date().toISOString().slice(0, 10) + ".csv"); } catch (e) { console.error("RESPALDO_ERROR", e); }
+try { downloadCSVFile([["id", "nombre", "precio", "precioOriginal", "precioDecant5", "precioDecant10"], ...items.filter(it => !it.antes.__combo).map(it => [it.id, it.nombre, it.antes.precio ?? "", it.antes.precioOriginal ?? "", it.antes.precioDecant5 ?? "", it.antes.precioDecant10 ?? ""])], "respaldo_precios_seleccion_" + new Date().toISOString().slice(0, 10) + ".csv"); } catch (e) { console.error("RESPALDO_ERROR", e); }
 const { ok, errores } = await aplicarLote(items);
 setAdminSel({}); setAdminPct("");
-setAdminMsg(errores.length ? "⚠️ Se actualizaron " + ok + " y fallaron: " + errores.join(", ") : "✅ Precios actualizados en " + ok + " producto(s). Para volver atrás: Carga masiva → subir el respaldo que se descargó.");
+setAdminMsg(errores.length ? "⚠️ Se actualizaron " + ok + " y fallaron: " + errores.join(", ") : "✅ Precios actualizados en " + ok + " producto(s). Para volver atrás: Carga masiva → subir el respaldo que se descargó (los combos no entran en ese respaldo).");
 };
 const chip = (on) => ({ background: on ? "#d4af37" : "#1a1a1a", color: on ? "#0b0b0b" : "#e8ddc0", border: "1px solid " + (on ? "#d4af37" : "#2b2b2b"), borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer" });
 const th = { textAlign: "left", padding: "8px 8px", borderBottom: "1px solid #2b2b2b", color: "#d4af37", fontSize: "12px", position: "sticky", top: 52, background: "#141414", zIndex: 5, whiteSpace: "nowrap" };
@@ -5028,7 +5038,7 @@ const todosSel = visibles.length > 0 && visibles.every(p => adminSel[p.id]);
 const miniInput = { ...S.input, margin: 0, padding: "7px 8px", fontSize: "13px" };
 return (
 <>
-<h3 style={{ marginTop: 0, marginBottom: "6px" }}>Productos ({base.length})</h3>
+<h3 style={{ marginTop: 0, marginBottom: "6px" }}>Productos y combos ({base.length})</h3>
 <div style={{ color: "#9a9a9a", fontSize: "13px", marginBottom: "14px" }}>
 En stock: <strong style={{ color: "#9ddb9d" }}>{cuenta.stock}</strong> · Por pedido: <strong style={{ color: "#f5d36b" }}>{cuenta.pedido}</strong> · Agotados: <strong style={{ color: "#ff9a7a" }}>{cuenta.agotado}</strong>{cuenta.incompletos > 0 && <> · Fichas incompletas: <strong style={{ color: "#ff9a7a" }}>{cuenta.incompletos}</strong></>}
 </div>
@@ -5045,7 +5055,7 @@ En stock: <strong style={{ color: "#9ddb9d" }}>{cuenta.stock}</strong> · Por pe
 </div>
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px", alignItems: "center" }}>
 <input type="text" placeholder="🔍 Buscar por nombre o marca..." value={adminProductSearch} onChange={e => { setAdminProductSearch(e.target.value); setAdminLimit(50); }} style={{ ...S.input, margin: 0, flex: "1 1 240px" }} />
-<select value={adminCat} onChange={e => { setAdminCat(e.target.value); setAdminLimit(50); }} style={{ ...S.select, margin: 0, flex: "0 1 170px" }}><option value="todas">Todas las categorías</option><option value="perfumes">Perfumes</option><option value="otros">Cosméticos y otros</option><option value="giftcards">Gift Cards</option></select>
+<select value={adminCat} onChange={e => { setAdminCat(e.target.value); setAdminLimit(50); }} style={{ ...S.select, margin: 0, flex: "0 1 170px" }}><option value="todas">Todas las categorías</option><option value="perfumes">Perfumes</option><option value="otros">Cosméticos y otros</option><option value="giftcards">Gift Cards</option><option value="combos">Combos</option></select>
 <select value={adminMarca} onChange={e => { setAdminMarca(e.target.value); setAdminLimit(50); }} style={{ ...S.select, margin: 0, flex: "0 1 170px" }}><option value="">Todas las marcas</option>{marcas.map(m => <option key={m} value={m}>{m}</option>)}</select>
 <select value={adminSort} onChange={e => setAdminSort(e.target.value)} style={{ ...S.select, margin: 0, flex: "0 1 190px" }}><option value="nuevos">Más nuevos primero</option><option value="nombre">Nombre A-Z</option><option value="precio_asc">Precio menor a mayor</option><option value="precio_desc">Precio mayor a menor</option><option value="estado">Por estado</option></select>
 </div>
@@ -5087,19 +5097,22 @@ return (
 <img src={optimizeImg(getProductImage(p), "t")} alt="" loading="lazy" decoding="async" style={{ width: "46px", height: "46px", objectFit: "contain", background: "#fff", borderRadius: "6px", flexShrink: 0 }} />
 <div>
 <div style={{ fontWeight: 700, color: "#fff", lineHeight: 1.3 }}>{getProductName(p)}</div>
-<div style={{ fontSize: "11.5px", color: "#9a9a9a" }}>{p.marca || "—"}{Number(p.precioDecant5) > 0 || Number(p.precioDecant10) > 0 ? " · con decant" : ""}</div>
+<div style={{ fontSize: "11.5px", color: "#9a9a9a" }}>{p.__combo ? "Combo · " + (p.__lineas || []).length + " producto(s)" + (p.__combo.activo === false ? " · OCULTO en la tienda" : "") : ((p.marca || "—") + (Number(p.precioDecant5) > 0 || Number(p.precioDecant10) > 0 ? " · con decant" : ""))}</div>
+{p.__combo && (p.__lineas || []).some(l => getProductDisp(l.p) === "agotado") && <div style={{ fontSize: "11px", color: "#ff9a7a", fontWeight: 700 }}>⚠ Incluye un producto agotado</div>}
+{p.__combo && !(p.__lineas || []).some(l => getProductDisp(l.p) === "agotado") && (p.__lineas || []).some(l => getProductDisp(l.p) === "pedido") && <div style={{ fontSize: "11px", color: "#f5d36b", fontWeight: 700 }}>Incluye un producto por pedido</div>}
 {falt.length > 0 && <div style={{ marginTop: "3px", display: "flex", gap: "4px", flexWrap: "wrap" }}>{falt.map(x => <span key={x} style={{ background: "#3a1a14", color: "#ff9a7a", border: "1px solid #6a2a1c", borderRadius: "10px", padding: "1px 7px", fontSize: "10.5px", fontWeight: 700 }}>{x}</span>)}</div>}
 </div>
 </div>
 </td>
 <td style={td}><input type="number" min="0" value={e ? e.precio : String(getProductPrice(p) || "")} onChange={ev => setEd(p, { precio: ev.target.value })} style={{ ...miniInput, width: "110px" }} /></td>
-<td style={td}><input type="number" min="0" placeholder="sin control" value={e ? e.uni : (unidadesDe(p) === null ? "" : String(unidadesDe(p)))} onChange={ev => setEd(p, { uni: ev.target.value })} style={{ ...miniInput, width: "92px", color: (unidadesDe(p) !== null && unidadesDe(p) <= 3 && !e) ? "#ff9a7a" : undefined, fontWeight: 700 }} /></td>
-<td style={td}><select value={disp} onChange={ev => setEd(p, { disp: ev.target.value })} style={{ ...S.select, margin: 0, padding: "7px 8px", fontSize: "13px", color: colorEstado, fontWeight: 700, width: "130px" }}><option value="stock">En stock</option><option value="pedido">Por pedido</option><option value="agotado">Agotado</option></select></td>
-<td style={td}>{disp === "pedido" ? <input type="text" value={e ? e.dias : String(p.diasHabiles || "3")} onChange={ev => setEd(p, { dias: ev.target.value })} style={{ ...miniInput, width: "64px" }} /> : <span style={{ color: "#555" }}>—</span>}</td>
+<td style={td}>{p.__combo ? <span style={{ color: "#555", fontSize: "12px" }}>según productos</span> : <input type="number" min="0" placeholder="sin control" value={e ? e.uni : (unidadesDe(p) === null ? "" : String(unidadesDe(p)))} onChange={ev => setEd(p, { uni: ev.target.value })} style={{ ...miniInput, width: "92px", color: (unidadesDe(p) !== null && unidadesDe(p) <= 3 && !e) ? "#ff9a7a" : undefined, fontWeight: 700 }} />}</td>
+<td style={td}><select value={disp} onChange={ev => setEd(p, { disp: ev.target.value })} style={{ ...S.select, margin: 0, padding: "7px 8px", fontSize: "13px", color: colorEstado, fontWeight: 700, width: "130px" }}><option value="stock">{p.__combo ? "Disponible" : "En stock"}</option>{!p.__combo && <option value="pedido">Por pedido</option>}<option value="agotado">Agotado</option></select></td>
+<td style={td}>{p.__combo ? <span style={{ color: "#555" }}>—</span> : disp === "pedido" ? <input type="text" value={e ? e.dias : String(p.diasHabiles || "3")} onChange={ev => setEd(p, { dias: ev.target.value })} style={{ ...miniInput, width: "64px" }} /> : <span style={{ color: "#555" }}>—</span>}</td>
 <td style={{ ...td, whiteSpace: "nowrap" }}>
 {e && <button disabled={adminBusy} onClick={() => guardarEdiciones([p.id])} style={{ background: "#4caf50", color: "#000", border: "none", padding: "7px 11px", borderRadius: "6px", cursor: "pointer", fontWeight: "bold", marginRight: "6px" }}>💾</button>}
-<button onClick={() => handleEditProduct(p)} style={{ background: "#d4af37", color: "#000", border: "none", padding: "7px 11px", borderRadius: "6px", cursor: "pointer", fontWeight: "bold", marginRight: "6px" }}>Editar</button>
-<button onClick={() => handleDeleteProduct(p.id)} title="Eliminar" style={{ background: "#3a1414", color: "#ff9a7a", border: "1px solid #6a2a1c", padding: "7px 10px", borderRadius: "6px", cursor: "pointer" }}>🗑</button>
+{p.__combo && <button onClick={() => handleToggleCombo(p.__combo)} title={p.__combo.activo === false ? "Mostrar en la tienda" : "Ocultar de la tienda"} style={{ background: "#1a1a1a", color: "#e8ddc0", border: "1px solid #3a3a3a", padding: "7px 10px", borderRadius: "6px", cursor: "pointer", marginRight: "6px" }}>{p.__combo.activo === false ? "👁 Mostrar" : "🙈 Ocultar"}</button>}
+<button onClick={() => { if (p.__combo) { handleEditCombo(p.__combo); setAdminTab("marketing"); setAdminSub(x => ({ ...x, marketing: "descuentos" })); } else handleEditProduct(p); }} style={{ background: "#d4af37", color: "#000", border: "none", padding: "7px 11px", borderRadius: "6px", cursor: "pointer", fontWeight: "bold", marginRight: "6px" }}>Editar</button>
+<button onClick={() => { if (p.__combo) handleDeleteCombo(p.__combo.id); else handleDeleteProduct(p.id); }} title="Eliminar" style={{ background: "#3a1414", color: "#ff9a7a", border: "1px solid #6a2a1c", padding: "7px 10px", borderRadius: "6px", cursor: "pointer" }}>🗑</button>
 </td>
 </tr>
 );
