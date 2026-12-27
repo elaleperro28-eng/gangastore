@@ -1042,6 +1042,8 @@ let timerVer = null;
 let tAdmin = null;
 const qProd = query(collection(db, "productos"), orderBy("createdAt", "desc"));
 const filas = (snap) => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+// Los productos sin precio (borradores cargados desde fotos) no se muestran en la tienda hasta que se les pone precio.
+const sinBorradores = (rows) => rows.filter(p => String(p.id).indexOf("_site_") === 0 || Number(p.precio ?? p.price ?? 0) > 0);
 if (isAdmin) {
 let primera = true;
 unsubLive = onSnapshot(qProd, (snap) => {
@@ -1058,7 +1060,7 @@ return () => { cancelado = true; clearTimeout(tAdmin); if (unsubLive) unsubLive(
 const estado = { mostrada: null, ultima: null, intentos: 0 };
 const vivo = () => {
 if (unsubLive || cancelado) return;
-unsubLive = onSnapshot(qProd, (snap) => { if (cancelado) return; setProducts(filas(snap)); setProductsLoading(false); }, (e) => console.error("PRODUCTOS_LISTENER_ERROR", e));
+unsubLive = onSnapshot(qProd, (snap) => { if (cancelado) return; setProducts(sinBorradores(filas(snap))); setProductsLoading(false); }, (e) => console.error("PRODUCTOS_LISTENER_ERROR", e));
 };
 const cargar = async (v) => {
 if (unsubLive) return;
@@ -1069,7 +1071,7 @@ const rows = await r.json();
 if (!Array.isArray(rows)) throw new Error("catalog formato");
 if (cancelado) return;
 estado.mostrada = r.headers.get("x-catalog-version") || (v || "0");
-setProducts(rows.map(hidratarFila)); setProductsLoading(false);
+setProducts(sinBorradores(rows.map(hidratarFila))); setProductsLoading(false);
 if (estado.ultima !== null && estado.ultima !== estado.mostrada && estado.intentos < 3) { estado.intentos++; cargar(estado.ultima); }
 else estado.intentos = 0;
 } catch (e) {
@@ -2190,9 +2192,9 @@ return null;
 };
 
 const PLACEHOLDER_IMAGE_URL = "https://placehold.co/300x300?text=Sin+Imagen";
-const BULK_CSV_HEADERS = ["id", "nombre", "precio", "precioOriginal", "descripcion", "marca", "genero", "tipoPerfume", "temporada", "duracion", "notas", "disponibilidad", "diasHabiles", "imagen", "imageUrl", "foto2", "foto3", "inspiradoEn", "similitud", "stockBajo", "precioDecant5", "precioDecant10", "etiquetas"];
+const BULK_CSV_HEADERS = ["id", "nombre", "precio", "precioOriginal", "descripcion", "marca", "genero", "tipoPerfume", "temporada", "duracion", "notas", "disponibilidad", "diasHabiles", "imagen", "imageUrl", "foto2", "foto3", "inspiradoEn", "similitud", "stockBajo", "precioDecant5", "precioDecant10", "etiquetas", "notasSalida", "notasCorazon", "notasFondo"];
 const BULK_NUMERIC_FIELDS = ["precio", "precioOriginal", "similitud", "stockBajo", "precioDecant5", "precioDecant10"];
-const BULK_TEXT_FIELDS = ["descripcion", "marca", "genero", "tipoPerfume", "temporada", "duracion", "notas", "foto2", "foto3", "inspiradoEn"];
+const BULK_TEXT_FIELDS = ["descripcion", "marca", "genero", "tipoPerfume", "temporada", "duracion", "notas", "foto2", "foto3", "inspiradoEn", "notasSalida", "notasCorazon", "notasFondo"];
 
 const parseCSVText = (text) => {
 const rows = [];
@@ -2269,6 +2271,9 @@ p.stockBajo ?? "",
 p.precioDecant5 ?? "",
 p.precioDecant10 ?? "",
 (p.etiquetas || []).join("|"),
+p.notasSalida || "",
+p.notasCorazon || "",
+p.notasFondo || "",
 ]);
 downloadCSVFile([BULK_CSV_HEADERS, ...rows], "catalogo_esencia_" + new Date().toISOString().slice(0, 10) + ".csv");
 };
@@ -2347,7 +2352,7 @@ await updateDoc(doc(db, "productos", r.id.trim()), patch);
 results.push({ nombre: label, ok: true, action: "Actualizado" });
 } else {
 if (!r.nombre || !r.nombre.trim()) throw new Error("Falta el nombre");
-if (!r.precio || isNaN(Number(r.precio))) throw new Error("Falta el precio o no es un numero");
+if (r.precio && isNaN(Number(r.precio))) throw new Error("El precio no es un numero");
 let imageUrl = (r.imageUrl || "").trim();
 if (!imageUrl && r.imagen && r.imagen.trim()) {
 const file = bulkFilesRef.current[r.imagen.trim().toLowerCase()];
@@ -2361,7 +2366,8 @@ const disp = ["stock", "pedido", "agotado"].includes((r.disponibilidad || "").tr
 const etiquetas = (r.etiquetas || "").split("|").map(t => normalizeTagInput(t)).filter(Boolean);
 const productData = {
 nombre: r.nombre.trim(),
-precio: Number(r.precio),
+precio: r.precio ? Number(r.precio) : 0,
+borrador: !r.precio,
 precioOriginal: r.precioOriginal ? Number(r.precioOriginal) : null,
 descripcion: r.descripcion || "",
 imageUrl,
@@ -2379,7 +2385,7 @@ temporada: r.temporada || null,
 tipoPerfume: r.tipoPerfume || null,
 duracion: r.duracion || null,
 notas: r.notas || null,
-notasSalida: null, notasCorazon: null, notasFondo: null,
+notasSalida: r.notasSalida || null, notasCorazon: r.notasCorazon || null, notasFondo: r.notasFondo || null,
 inspiradoEn: r.inspiradoEn || null,
 similitud: r.similitud ? Number(r.similitud) : null,
 stockBajo: r.stockBajo ? Number(r.stockBajo) : null,
@@ -2388,7 +2394,7 @@ precioDecant5: r.precioDecant5 ? Number(r.precioDecant5) : null,
 precioDecant10: r.precioDecant10 ? Number(r.precioDecant10) : null,
 };
 await addDoc(collection(db, "productos"), { ...productData, createdAt: serverTimestamp() });
-results.push({ nombre: label, ok: true, action: "Publicado" });
+results.push({ nombre: label, ok: true, action: r.precio ? "Publicado" : "Cargado como borrador (falta el precio para lanzarlo)" });
 }
 } catch (e) {
 results.push({ nombre: label, ok: false, error: e.message });
@@ -4468,6 +4474,7 @@ const nAgotados = lista.filter(p => getProductDisp(p) === "agotado").length;
 const nPedido = lista.filter(p => getProductDisp(p) === "pedido").length;
 const nStock = lista.filter(p => getProductDisp(p) === "stock").length;
 const nBajo = lista.filter(p => { const u = uni(p); return u !== null && u > 0 && u <= 3; }).length;
+const nBorr = lista.filter(p => !(Number(getProductPrice(p)) > 0)).length;
 const nSinFoto = lista.filter(p => { const im = getProductImage(p); return !im || im === PLACEHOLDER_IMAGE_URL; }).length;
 const nSinDesc = lista.filter(p => !esGiftCard(p) && !String(p.descripcion || "").trim()).length;
 const nSinNotas = lista.filter(p => isPerfume(p) && !esGiftCard(p) && !String(p.notas || "").trim() && !p.notasSalida && !p.notasCorazon && !p.notasFondo).length;
@@ -4497,6 +4504,7 @@ return (
 {tile(nBajo, "Stock bajo (1 a 3 unidades)", "#ff9a7a", () => irLista("bajo"))}
 </div>
 <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+{tile(nBorr, "Productos por lanzar (falta ponerles precio)", "#d4af37", () => irLista("borradores"))}
 {tile(nIncompletas, "Fichas incompletas (" + nSinFoto + " sin foto · " + nSinDesc + " sin descripción · " + nSinNotas + " sin notas)", "#ff9a7a", () => irLista("incompletos"))}
 <button type="button" onClick={() => irLista("disponibles")} style={{ flex: "1 1 170px", textAlign: "left", background: stockOn ? "#10261a" : "#2a2210", border: "1px solid " + (stockOn ? "#4caf50" : "#d4af37"), borderRadius: "12px", padding: "14px 16px", cursor: "pointer", color: "#e8ddc0" }}>
 <div style={{ fontSize: "16px", fontWeight: 800, color: stockOn ? "#9ddb9d" : "#f5d36b" }}>📦 Stock automático: {stockOn ? "activo" : "apagado"}</div>
@@ -4938,8 +4946,9 @@ pedido: base.filter(p => getProductDisp(p) === "pedido").length,
 agotado: base.filter(p => getProductDisp(p) === "agotado").length,
 incompletos: base.filter(p => faltantesDe(p).length > 0).length,
 bajo: base.filter(p => { const u = unidadesDe(p); return u !== null && u > 0 && u <= 3; }).length,
+borradores: base.filter(p => !p.__combo && !(Number(getProductPrice(p)) > 0)).length,
 };
-const FILTROS = [["disponibles", "✅ En stock + Por pedido"], ["combos", "📦 Combos"], ["stock", "En stock"], ["pedido", "Por pedido"], ["agotado", "Agotados"], ["bajo", "📉 Stock bajo (1 a 3)"], ["incompletos", "⚠️ Fichas incompletas"], ["todos", "Todos"]];
+const FILTROS = [["disponibles", "✅ En stock + Por pedido"], ["borradores", "📝 Por lanzar (sin precio)"], ["combos", "📦 Combos"], ["stock", "En stock"], ["pedido", "Por pedido"], ["agotado", "Agotados"], ["bajo", "📉 Stock bajo (1 a 3)"], ["incompletos", "⚠️ Fichas incompletas"], ["todos", "Todos"]];
 const marcas = [...new Set(base.map(p => (p.marca || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 let lista = base.filter(p => {
 const d = getProductDisp(p);
@@ -4948,6 +4957,7 @@ if (adminLF === "stock" && d !== "stock") return false;
 if (adminLF === "pedido" && d !== "pedido") return false;
 if (adminLF === "agotado" && d !== "agotado") return false;
 if (adminLF === "combos" && !p.__combo) return false;
+if (adminLF === "borradores" && (p.__combo || Number(getProductPrice(p)) > 0)) return false;
 if (adminLF === "incompletos" && faltantesDe(p).length === 0) return false;
 if (adminLF === "bajo") { const u = unidadesDe(p); if (!(u !== null && u > 0 && u <= 3)) return false; }
 if (adminCat !== "todas" && catDe(p) !== adminCat) return false;
@@ -4981,7 +4991,7 @@ if (!(precio > 0)) return { error: getProductName(p) + ": el precio tiene que se
 if (p.__combo) return { id, nombre: getProductName(p), patch: { precioCombo: precio, agotado: e.disp === "agotado" } };
 const uniTxt = String(e.uni === undefined ? "" : e.uni).trim();
 if (uniTxt !== "" && !(Number(uniTxt) >= 0)) return { error: getProductName(p) + ": las unidades tienen que ser 0 o más" };
-return { id, nombre: getProductName(p), patch: { precio, disponibilidad: e.disp, diasHabiles: e.disp === "pedido" ? (String(e.dias || "").trim() || "3") : null, unidades: uniTxt === "" ? null : Math.floor(Number(uniTxt)) } };
+return { id, nombre: getProductName(p), patch: { precio, borrador: false, disponibilidad: e.disp, diasHabiles: e.disp === "pedido" ? (String(e.dias || "").trim() || "3") : null, unidades: uniTxt === "" ? null : Math.floor(Number(uniTxt)) } };
 };
 const aplicarLote = async (items, okMsg) => {
 setAdminBusy(true);
@@ -5329,6 +5339,7 @@ return (
 <li>Abrí el CSV en Excel o Google Sheets y editalo (para reponer stock, por ejemplo, cambiá la columna <strong>disponibilidad</strong> a "stock" y/o el <strong>precio</strong> en las filas que corresponda; dejá vacías las columnas que no querés tocar).</li>
 <li>La imagen es <strong>opcional</strong>: si ya la tenés subida a algún lado, pegá el link en la columna <strong>imageUrl</strong>; para fotos nuevas del celular/compu, dejá esa columna vacía y en <strong>imagen</strong> escribí el nombre exacto del archivo (ej: perfume1.jpg) y más abajo seleccioná esas fotos. Si dejás ambas columnas vacías, el perfume se publica igual con una imagen de "Sin Imagen" y después la editás a mano desde el catálogo.</li>
 <li>En <strong>etiquetas</strong> podés escribir varias separadas por "|", por ejemplo: mas_vendidos|top_verano|tendencia_gourmand_oscuro</li>
+<li>El <strong>precio puede quedar vacío</strong>: ese perfume se carga como <strong>borrador</strong> (no se ve en la tienda). Para lanzarlo, entrá a <strong>Productos → lista</strong>, filtrá "📝 Por lanzar", escribí el precio y guardá: aparece solo en la tienda.</li>
 <li>Guardá como CSV, subilo abajo, revisá la vista previa (te va a decir qué fila es nueva y cuál actualiza un producto existente) y tocá "Publicar todos".</li>
 </ol>
 <label style={S.label}>1. Subir planilla CSV completa</label>
@@ -6968,6 +6979,19 @@ return pdpPhotos.length > 1 && (
 : <span style={S.badgePedido}>Por Pedido · {getProductDias(selectedProduct)} dias habiles</span>
 }
 {getUrgencyMsg(selectedProduct) && <div style={{ ...S.urgencyBadge, display: "inline-block", marginTop: "8px" }}>{getUrgencyMsg(selectedProduct)}</div>}
+{hasDecant(selectedProduct) && (
+<div className="gs-pdp-decant" style={{ margin: "12px 0 4px", padding: "12px 14px", background: "rgba(212,175,55,0.08)", border: "1px solid rgba(212,175,55,0.45)", borderRadius: "12px" }}>
+<div style={{ color: "#d4af37", fontSize: "13px", fontWeight: 800, marginBottom: "8px" }}>💧 También en decant · probalo sin comprar el frasco entero</div>
+<div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+{getDecantPrice5(selectedProduct) && (
+<button style={{ ...S.btn, flex: "1 1 140px", padding: "11px 8px", background: "transparent", border: "1px solid #d4af37", color: "#f5e3a1", fontSize: "14px", fontWeight: 800 }} onClick={() => { addDecantToCart(selectedProduct, 5); setSelectedProduct(null); }}>5 ml · {formatPrice(priceCyber(selectedProduct, getDecantPrice5(selectedProduct)))}</button>
+)}
+{getDecantPrice10(selectedProduct) && (
+<button style={{ ...S.btn, flex: "1 1 140px", padding: "11px 8px", background: "transparent", border: "1px solid #d4af37", color: "#f5e3a1", fontSize: "14px", fontWeight: 800 }} onClick={() => { addDecantToCart(selectedProduct, 10); setSelectedProduct(null); }}>10 ml · {formatPrice(priceCyber(selectedProduct, getDecantPrice10(selectedProduct)))}</button>
+)}
+</div>
+</div>
+)}
 {(() => { const ch = notasChipsDe(selectedProduct); if (ch.length === 0) return null; return (
 <div className="gs-pdp-notes" style={{ margin: "12px 0 4px" }}>
 <style>{"@media (min-width:701px){.gs-pdp-notes{display:none;}}"}</style>
@@ -7062,17 +7086,6 @@ return pdpPhotos.length > 1 && (
 <button style={{ ...S.btn, width: "100%", padding: "13px", marginTop: "20px", fontSize: "16px" }} onClick={() => { addToCart(selectedProduct); setSelectedProduct(null); }}>Agregar al Carrito</button>
 <button style={S.quickBuyBtn} onClick={() => handleQuickBuy(selectedProduct)}>⚡ Comprar Ahora</button>
 </>
-)}
-{hasDecant(selectedProduct) && (
-<div style={{ marginTop: "16px", borderTop: "1px solid #2b2b2b", paddingTop: "14px" }}>
-<div style={{ color: "#d4af37", fontSize: "14px", fontWeight: "bold", marginBottom: "8px" }}>Tambien disponible en Decant (sin comprar el frasco completo)</div>
-{getDecantPrice5(selectedProduct) && (
-<button style={{ ...S.btn, width: "100%", marginTop: "8px", background: "transparent", border: "1px solid #d4af37", color: "#d4af37" }} onClick={() => { addDecantToCart(selectedProduct, 5); setSelectedProduct(null); }}>Agregar Decant 5ml - {formatPrice(priceCyber(selectedProduct, getDecantPrice5(selectedProduct)))}</button>
-)}
-{getDecantPrice10(selectedProduct) && (
-<button style={{ ...S.btn, width: "100%", marginTop: "8px", background: "transparent", border: "1px solid #d4af37", color: "#d4af37" }} onClick={() => { addDecantToCart(selectedProduct, 10); setSelectedProduct(null); }}>Agregar Decant 10ml - {formatPrice(priceCyber(selectedProduct, getDecantPrice10(selectedProduct)))}</button>
-)}
-</div>
 )}
 <button type="button" onClick={() => abrirConsulta("producto", selectedProduct)} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", padding: "13px", marginTop: "10px", fontSize: "15px", fontWeight: "700", borderRadius: "10px", background: "#25D366", color: "#fff", textDecoration: "none" , border: "none", cursor: "pointer" }}>💬 Consultar por WhatsApp</button>
 </div>
