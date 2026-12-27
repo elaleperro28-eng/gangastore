@@ -5079,7 +5079,7 @@ setAdminSel({}); setAdminPct("");
 setAdminMsg(errores.length ? "⚠️ Se actualizaron " + ok + " y fallaron: " + errores.join(", ") : "✅ Precios actualizados en " + ok + " producto(s). Para volver atrás: Carga masiva → subir el respaldo que se descargó (los combos no entran en ese respaldo).");
 };
 const chip = (on) => ({ background: on ? "#d4af37" : "#1a1a1a", color: on ? "#0b0b0b" : "#e8ddc0", border: "1px solid " + (on ? "#d4af37" : "#2b2b2b"), borderRadius: "20px", padding: "8px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer" });
-const th = { textAlign: "left", padding: "8px 8px", borderBottom: "1px solid #2b2b2b", color: "#d4af37", fontSize: "12px", position: "sticky", top: 52, background: "#141414", zIndex: 5, whiteSpace: "nowrap" };
+const th = { textAlign: "left", padding: "8px 8px", borderBottom: "1px solid #2b2b2b", color: "#d4af37", fontSize: "12px", background: "#141414", whiteSpace: "nowrap" };
 const td = { padding: "8px 8px", borderBottom: "1px solid #1f1f1f", fontSize: "13px", verticalAlign: "middle" };
 const todosSel = visibles.length > 0 && visibles.every(p => adminSel[p.id]);
 const miniInput = { ...S.input, margin: 0, padding: "7px 8px", fontSize: "13px" };
