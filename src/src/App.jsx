@@ -542,6 +542,7 @@ const [page, setPage] = useState(() => {
 const path = window.location.pathname;
 if (path === "/admin-login" || path === "/admin-login/") return "adminLogin";
 if (path === "/devoluciones" || path === "/devoluciones/") return "devoluciones";
+if (path === "/confianza" || path === "/confianza/") return "confianza";
 if (path === "/opinar" || path === "/opinar/") return "opinar";
 if (path === "/blog" || path === "/blog/") return "blog";
 if (path.startsWith("/blog/")) return "blogPost";
@@ -633,6 +634,7 @@ const [filterPrecioMin, setFilterPrecioMin] = useState("");
 const [filterPrecioMax, setFilterPrecioMax] = useState("");
 const [filterDuracion, setFilterDuracion] = useState("");
 const [filterNotas, setFilterNotas] = useState("");
+const [filterAroma, setFilterAroma] = useState("");
 const [filterTemporada, setFilterTemporada] = useState("");
 const [filterGenero, setFilterGenero] = useState("");
 const [filterTipo, setFilterTipo] = useState("");
@@ -1536,7 +1538,7 @@ setTickerProducts(shuffleArray(onlyPerfumes).slice(0, 18));
 
 useEffect(() => {
 setVisibleCount(PAGE_SIZE);
-}, [filter, searchQuery, sortBy, filterMarca, filterPrecioMin, filterPrecioMax, filterDuracion, filterNotas, filterTemporada, filterGenero, filterTipo]);
+}, [filter, searchQuery, sortBy, filterMarca, filterPrecioMin, filterPrecioMax, filterDuracion, filterNotas, filterAroma, filterTemporada, filterGenero, filterTipo]);
 
 useEffect(() => {
 const handlePop = () => {
@@ -1546,6 +1548,12 @@ setPage("adminLogin");
 } else if (p === "/blog" || p === "/blog/") {
 setPage("blog");
 setSelectedBlogPost(null);
+} else if (p === "/confianza" || p === "/confianza/") {
+setPage("confianza");
+} else if (p === "/devoluciones" || p === "/devoluciones/") {
+setPage("devoluciones");
+} else if (p === "/opinar" || p === "/opinar/") {
+setPage("opinar");
 } else if (p.startsWith("/blog/")) {
 const m = p.match(/^\/blog\/([^/]+)\/?$/);
 const slug = m ? decodeURIComponent(m[1]) : null;
@@ -1979,6 +1987,11 @@ document.title = (selectedBlogPost.titulo || "Blog") + " | Blog Esencia Perfumer
 const metaDesc = document.querySelector('meta[name="description"]');
 if (metaDesc) metaDesc.setAttribute("content", (selectedBlogPost.resumen || "").trim().slice(0, 160) || ("Notas y guias de Esencia Perfumeria: " + (selectedBlogPost.titulo || "")));
 if (canonical) canonical.setAttribute("href", "https://www.esenciaperfumeria.com.ar/blog/" + selectedBlogPost.id);
+} else if (page === "confianza") {
+document.title = "Comprá con confianza | Esencia Perfumería";
+const metaDesc = document.querySelector('meta[name="description"]');
+if (metaDesc) metaDesc.setAttribute("content", "Perfumes 100% originales, pago seguro con Nave y Mercado Pago, envíos a todo el país, retiro en Bahía Blanca y cambios. Todo lo que tenés que saber antes de comprar en Esencia Perfumería.");
+if (canonical) canonical.setAttribute("href", "https://www.esenciaperfumeria.com.ar/confianza");
 } else if (page === "blog") {
 document.title = "Blog de perfumes: guías y consejos | Esencia Perfumería";
 const metaDesc = document.querySelector('meta[name="description"]');
@@ -2204,6 +2217,44 @@ return null;
 };
 
 const PLACEHOLDER_IMAGE_URL = "https://placehold.co/300x300?text=Sin+Imagen";
+// Filtro por aroma: familias de notas que el cliente reconoce, armadas con las notas cargadas en cada producto.
+const normAroma = (t) => (t || "").toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const AROMAS = [
+{ k: "vainilla", e: "🍦", l: "Vainilla", kw: ["vainilla", "vanilla"] },
+{ k: "ambar", e: "🧡", l: "Ámbar", kw: ["ambar", "ambarino", "ambroxan"] },
+{ k: "citrico", e: "🍋", l: "Cítricos", kw: ["citrico", "citricos", "bergamota", "limon", "mandarina", "naranja", "pomelo", "lima", "yuzu"] },
+{ k: "frutal", e: "🍑", l: "Frutal", kw: ["frutal", "frutales", "fruta", "frutas", "frutos", "manzana", "durazno", "pera", "frambuesa", "grosella", "cassis", "ciruela", "anana", "pina", "mango", "maracuya", "sandia", "cereza", "frutilla", "melon", "damasco", "lichi"] },
+{ k: "floral", e: "🌸", l: "Floral", kw: ["floral", "florales", "flor", "flores", "rosa", "rosas", "jazmin", "azahar", "peonia", "lirio", "violeta", "iris", "tuberosa", "gardenia", "magnolia", "freesia", "mimosa", "orquidea", "heliotropo"] },
+{ k: "dulce", e: "🍯", l: "Dulce / Gourmand", kw: ["caramelo", "chocolate", "cacao", "miel", "praline", "azucar", "gourmand", "toffee", "malvavisco", "galleta", "almendra", "avellana"] },
+{ k: "cafe", e: "☕", l: "Café", kw: ["cafe", "espresso"] },
+{ k: "coco", e: "🥥", l: "Coco", kw: ["coco"] },
+{ k: "amaderado", e: "🪵", l: "Amaderado", kw: ["amaderado", "amaderada", "sandalo", "cedro", "vetiver", "pachuli", "patchouli", "guayaco", "roble"] },
+{ k: "oud", e: "🕌", l: "Oud", kw: ["oud", "aoud", "agar"] },
+{ k: "almizcle", e: "☁️", l: "Almizcle", kw: ["almizcle", "musk", "musc"] },
+{ k: "especiado", e: "🌶️", l: "Especiado", kw: ["canela", "pimienta", "cardamomo", "jengibre", "clavo", "azafran", "especias", "especiado", "especiada", "nuez", "anis"] },
+{ k: "fresco", e: "🌊", l: "Fresco / Acuático", kw: ["marino", "marina", "acuatico", "acuatica", "menta", "pepino", "ozonico", "brisa", "sal"] },
+{ k: "tabaco", e: "🍂", l: "Tabaco / Cuero", kw: ["tabaco", "cuero", "ahumado", "humo", "incienso"] },
+{ k: "lavanda", e: "💜", l: "Lavanda", kw: ["lavanda", "lavandin"] },
+];
+const AROMA_TOK = new WeakMap();
+const aromaTextoDe = (p) => [p.notas, p.notasSalida, p.notasCorazon, p.notasFondo].filter(Boolean).join(" ");
+const aromaTokens = (p) => {
+let t = AROMA_TOK.get(p);
+if (!t) { t = normAroma(aromaTextoDe(p)).replace(/pimienta rosa/g, "pimienta").split(/[^a-z0-9]+/).filter(Boolean); AROMA_TOK.set(p, t); }
+return t;
+};
+const aromaCoincide = (p, a) => { const t = aromaTokens(p); return a.kw.some(k => t.some(w => w === k || (k.length >= 6 && w.startsWith(k)))); };
+let AROMA_CUENTAS = { ref: null, res: [] };
+const aromasConCuenta = (todos, base) => {
+if (AROMA_CUENTAS.ref === todos) return AROMA_CUENTAS.res;
+const disp = base.filter(p => (p.disponibilidad || "stock") !== "agotado");
+const res = AROMAS.map(a => ({ ...a, n: disp.filter(p => aromaCoincide(p, a)).length })).filter(a => a.n >= 3 && a.n <= disp.length * 0.65);
+AROMA_CUENTAS = { ref: todos, res };
+return res;
+};
+const DIA_MS = 86400000;
+const fechaLanzamiento = (p) => { const l = Number(p.lanzadoAt); if (l > 0) return l; return p.createdAt && p.createdAt.toMillis ? p.createdAt.toMillis() : 0; };
+
 // Avisos del panel admin: sonido corto y notificacion del navegador (si el admin la activo).
 const avisoSonoro = () => {
 try {
@@ -2359,7 +2410,9 @@ BULK_TEXT_FIELDS.forEach(f => { if (r[f] && r[f].trim() !== "") patch[f] = r[f].
 if (r.disponibilidad && ["stock", "pedido", "agotado"].includes(r.disponibilidad.trim())) {
 patch.disponibilidad = r.disponibilidad.trim();
 patch.diasHabiles = patch.disponibilidad === "pedido" ? (r.diasHabiles || existing.diasHabiles || "3") : null;
+if (patch.disponibilidad === "stock" && (existing.disponibilidad || "stock") !== "stock" && Number(existing.precio || 0) > 0) patch.stockVolvioAt = Date.now();
 }
+if (patch.precio > 0 && !(Number(existing.precio || 0) > 0)) patch.lanzadoAt = Date.now();
 if (r.etiquetas && r.etiquetas.trim() !== "") {
 patch.etiquetas = r.etiquetas.split("|").map(t => normalizeTagInput(t)).filter(Boolean);
 }
@@ -2772,6 +2825,11 @@ inspiradoEn: form.inspiradoEn || null,
 similitud: form.similitud ? Number(form.similitud) : null, stockBajo: form.stockBajo ? Number(form.stockBajo) : null, etiquetas: form.etiquetas || [], precioDecant5: form.precioDecant5 ? Number(form.precioDecant5) : null, precioDecant10: form.precioDecant10 ? Number(form.precioDecant10) : null
 };
 if (editingId) {
+const previo = products.find(x => x.id === editingId);
+if (previo) {
+if (productData.disponibilidad === "stock" && (previo.disponibilidad || "stock") !== "stock" && Number(previo.precio || 0) > 0) productData.stockVolvioAt = Date.now();
+if (Number(productData.precio) > 0 && !(Number(previo.precio || 0) > 0)) productData.lanzadoAt = Date.now();
+}
 await updateDoc(doc(db, "productos", editingId), productData);
 setEditingId(null);
 } else {
@@ -4083,6 +4141,11 @@ seenProductKeys.add(key);
 return true;
 });
 
+const esNovedadAuto = (p) => { const f = fechaLanzamiento(p); return f > 0 && Date.now() - f <= 30 * DIA_MS && getProductDisp(p) !== "agotado" && Number(getProductPrice(p)) > 0 && !esGiftCard(p); };
+const volvioAStock = (p) => { const v = Number(p.stockVolvioAt); return v > 0 && Date.now() - v <= 14 * DIA_MS && getProductDisp(p) === "stock" && Number(getProductPrice(p)) > 0; };
+const listaNuevos = dedupedProducts.filter(esNovedadAuto).sort((a, b) => fechaLanzamiento(b) - fechaLanzamiento(a));
+const listaVolvio = dedupedProducts.filter(volvioAStock).sort((a, b) => Number(b.stockVolvioAt) - Number(a.stockVolvioAt));
+const aromasVisibles = aromasConCuenta(products, dedupedProducts);
 const recentlyViewedProducts = recentlyViewed.map(id => dedupedProducts.find(p => p.id === id)).filter(Boolean).slice(0, 8);
 const trendProducts = dedupedProducts.filter(p => !esGiftCard(p) && (p.temporada || "") === "verano" && getProductDisp(p) !== "agotado");
 const adminProductsList = products.filter(p => !String(p.id).startsWith("_site_"));
@@ -4244,15 +4307,23 @@ const q = searchQuery.trim();
 if (q) { const sc = searchScores.get(p); if (!sc || sc.score < searchMin) return false; }
 const filtroCat = q ? "todos" : filter;
 if (esGiftCard(p)) { if (filtroCat === "giftcards") return true; if (!q || !/gift|tarjeta|regalo|card/i.test(q)) return false; } else if (filtroCat === "giftcards") return false;
+const catOk = (() => {
 if (filtroCat === "combos") return false;
+if (filtroCat === "nuevos") return esNovedadAuto(p);
+if (filtroCat === "volvio") return volvioAStock(p);
 if (filtroCat === "stock") return getProductDisp(p) === "stock";
 if (filtroCat === "pedido") return getProductDisp(p) === "pedido";
 if (filtroCat === "perfumes") return isPerfume(p);
 { const rg = REGALO_RANGOS.find(r => r.key === filtroCat); if (rg) return isPerfume(p) && !(p.etiquetas || []).includes("cosmeticos") && getProductDisp(p) !== "agotado" && getProductPrice(p) >= rg.min && getProductPrice(p) < rg.max; }
 if (filtroCat === "decants") return hasDecant(p); if (filtroCat === "menos100k") return getProductPrice(p) < 100000; if (filtroCat === "arabes") return (p.tipoPerfume || "") === "arabe"; if (filtroCat === "disenador") return (p.tipoPerfume || "") === "disenador"; if (filtroCat === "favoritos") return favorites.includes(p.id); if (filtroCat === "tendenciasverano2027") return (p.temporada || "") === "verano" && getProductDisp(p) !== "agotado"; if (TAG_OPTIONS.map(t => t.key).includes(filter)) return (p.etiquetas || []).includes(filter);
+return true;
+})();
+if (!catOk) return false;
+if (esGiftCard(p)) return true;
 if (filterMarca && (p.marca || "") !== filterMarca) return false;
 if (filterDuracion && getDuracionCategoria(p) !== filterDuracion) return false;
-if (filterNotas.trim() && !(p.notas || "").toLowerCase().includes(filterNotas.trim().toLowerCase())) return false;
+if (filterNotas.trim() && !normAroma(aromaTextoDe(p)).includes(normAroma(filterNotas.trim()))) return false;
+if (filterAroma) { const ar = AROMAS.find(x => x.k === filterAroma); if (ar && !aromaCoincide(p, ar)) return false; }
 if (filterTemporada && (p.temporada || "") !== filterTemporada) return false;
 if (filterGenero && (p.genero || "") !== filterGenero) return false;
 if (filterTipo && (p.tipoPerfume || "") !== filterTipo) return false;
@@ -5029,7 +5100,11 @@ if (!(precio > 0)) return { error: getProductName(p) + ": el precio tiene que se
 if (p.__combo) return { id, nombre: getProductName(p), patch: { precioCombo: precio, agotado: e.disp === "agotado" } };
 const uniTxt = String(e.uni === undefined ? "" : e.uni).trim();
 if (uniTxt !== "" && !(Number(uniTxt) >= 0)) return { error: getProductName(p) + ": las unidades tienen que ser 0 o más" };
-return { id, nombre: getProductName(p), patch: { precio, borrador: false, disponibilidad: e.disp, diasHabiles: e.disp === "pedido" ? (String(e.dias || "").trim() || "3") : null, unidades: uniTxt === "" ? null : Math.floor(Number(uniTxt)) } };
+const eraBorrador = !(Number(getProductPrice(p)) > 0);
+const extra = {};
+if (eraBorrador) extra.lanzadoAt = Date.now();
+else if (e.disp === "stock" && getProductDisp(p) !== "stock") extra.stockVolvioAt = Date.now();
+return { id, nombre: getProductName(p), patch: { precio, borrador: false, disponibilidad: e.disp, diasHabiles: e.disp === "pedido" ? (String(e.dias || "").trim() || "3") : null, unidades: uniTxt === "" ? null : Math.floor(Number(uniTxt)), ...extra } };
 };
 const aplicarLote = async (items, okMsg) => {
 setAdminBusy(true);
@@ -5057,7 +5132,7 @@ const etiqueta = disp === "stock" ? "EN STOCK" : disp === "pedido" ? "POR PEDIDO
 let dias = null;
 if (disp === "pedido") { dias = prompt("¿Cuántos días hábiles de demora? (ej: 3 o 5-7)", "3"); if (dias === null) return; dias = String(dias).trim() || "3"; }
 if (!confirm("Vas a pasar " + selIds.length + " producto(s) a " + etiqueta + ". ¿Confirmás?")) return;
-const items = selIds.map(id => ({ id, nombre: getProductName(base.find(p => p.id === id)), patch: esComboId(id) ? { agotado: disp === "agotado" } : { disponibilidad: disp, diasHabiles: disp === "pedido" ? dias : null } }));
+const items = selIds.map(id => ({ id, nombre: getProductName(base.find(p => p.id === id)), patch: esComboId(id) ? { agotado: disp === "agotado" } : { disponibilidad: disp, diasHabiles: disp === "pedido" ? dias : null, ...((disp === "stock" && getProductDisp(base.find(p => p.id === id)) !== "stock" && Number(getProductPrice(base.find(p => p.id === id))) > 0) ? { stockVolvioAt: Date.now() } : {}) } }));
 const { ok, errores } = await aplicarLote(items);
 setAdminSel({}); setAdminEdit(m => { const out = { ...m }; items.forEach(it => delete out[it.id]); return out; });
 setAdminMsg(errores.length ? "⚠️ Se actualizaron " + ok + " y fallaron: " + errores.join(", ") : "✅ " + ok + " producto(s) pasaron a " + etiqueta.toLowerCase() + ".");
@@ -5070,7 +5145,7 @@ const n = Math.floor(Number(String(r).trim()));
 if (!(n >= 0)) { alert("Escribí un número de 0 en adelante."); return; }
 const idsP = selIds.filter(id => !esComboId(id));
 if (idsP.length === 0) { alert("Los combos no llevan unidades: se arman con productos."); return; }
-const items = idsP.map(id => { const p = base.find(x => x.id === id); const patch = { unidades: n }; if (getProductDisp(p) !== "agotado") { patch.disponibilidad = n > 0 ? "stock" : "pedido"; patch.diasHabiles = n > 0 ? null : (p.diasHabiles || "3"); } return { id, nombre: getProductName(p), patch }; });
+const items = idsP.map(id => { const p = base.find(x => x.id === id); const patch = { unidades: n }; if (getProductDisp(p) !== "agotado") { patch.disponibilidad = n > 0 ? "stock" : "pedido"; patch.diasHabiles = n > 0 ? null : (p.diasHabiles || "3"); if (n > 0 && getProductDisp(p) !== "stock" && Number(getProductPrice(p)) > 0) patch.stockVolvioAt = Date.now(); } return { id, nombre: getProductName(p), patch }; });
 const { ok, errores } = await aplicarLote(items);
 setAdminSel({}); setAdminEdit(m => { const out = { ...m }; items.forEach(it => delete out[it.id]); return out; });
 setAdminMsg(errores.length ? "⚠️ Se actualizaron " + ok + " y fallaron: " + errores.join(", ") : "✅ " + ok + " producto(s) con " + n + " unidad(es) cargada(s).");
@@ -6089,6 +6164,66 @@ return (
 );
 }
 
+if (page === "confianza") {
+const volverInicio = () => { setPage("home"); window.history.pushState({}, "", "/"); window.scrollTo(0, 0); };
+const irDevol = (e) => { e.preventDefault(); setPage("devoluciones"); window.history.pushState({}, "", "/devoluciones"); window.scrollTo(0, 0); };
+const tarjetas = [
+["✔", "Perfumes 100% originales", "Todo lo que vendemos es original. Si tenés dudas sobre un perfume en particular, escribinos por WhatsApp y te contamos lo que necesites saber antes de comprar."],
+["🔒", "Pago seguro", "Con tarjeta de débito o crédito pagás en la plataforma segura de Nave o Mercado Pago (en cuotas con crédito; el interés lo calcula tu banco). También podés pagar por transferencia o en efectivo coordinando por WhatsApp, con " + TRANSFERENCIA_PCT + "% de descuento."],
+["🚚", "Envíos a todo el país", "Envío gratis dentro de Bahía Blanca. A todo el país el envío es gratis en compras desde " + formatPrice(ENVIO_GRATIS_PAIS) + " (con el descuento ya aplicado); por debajo de ese monto coordinamos el costo por WhatsApp."],
+["📍", "Retiro en persona en Bahía Blanca", "Si estás en Bahía Blanca podés retirar tu pedido. Coordinamos el día y el punto de retiro por WhatsApp."],
+["🔄", "Cambios y devoluciones", "Tenés 10 días corridos para arrepentirte de tu compra (Ley 24.240), con el perfume sin abrir, sin usar y con su envase original. Y si llega dañado, roto o distinto al que pediste, te lo cambiamos o te devolvemos el dinero sin cargo."],
+["💬", "Atención real por WhatsApp", "Te respondemos antes y después de comprar: para ayudarte a elegir, seguir tu pedido o resolver cualquier problema."],
+];
+const preguntas = [
+["¿Cuánto tarda en llegar mi pedido?", "Los productos que dicen \"En Stock\" se entregan de inmediato. Los que dicen \"Por Pedido\" muestran en su tarjeta cuántos días hábiles tardan en llegar."],
+["¿Puedo pagar en cuotas?", "Sí: con tarjeta de crédito podés pagar en cuotas a través de Nave o Mercado Pago. El interés lo calcula tu banco."],
+["¿Cómo sigo mi pedido?", "Escribinos por WhatsApp con tu número de pedido y te contamos en qué estado está."],
+];
+return (
+<div style={{ ...S.body, minHeight: "100vh" }}>
+<div style={{ ...S.nav, justifyContent: "space-between" }}>
+<a href="/" onClick={(e) => { e.preventDefault(); volverInicio(); }} style={{ color: "#d4af37", fontFamily: "'Playfair Display', serif", fontSize: "22px", fontWeight: 800, textDecoration: "none" }}>Esencia Perfumeria</a>
+<button onClick={volverInicio} style={S.btnOutline}>Volver a la tienda</button>
+</div>
+<div style={{ maxWidth: "900px", margin: "0 auto", padding: "36px 20px 60px", color: "#e8ddc0", lineHeight: "1.65" }}>
+<h1 style={{ color: "#d4af37", fontFamily: "'Playfair Display', serif", fontSize: "clamp(26px, 4.5vw, 38px)", marginBottom: "8px", textAlign: "center" }}>Comprá con confianza</h1>
+<p style={{ textAlign: "center", color: "#bdbdbd", margin: "0 auto 10px", maxWidth: "640px" }}>Todo lo que tenés que saber antes de comprar en Esencia Perfumería, de Bahía Blanca para todo el país.</p>
+{avgRating && <p style={{ textAlign: "center", color: "#d4af37", fontWeight: 800, margin: "0 0 24px" }}>★ {avgRating} · {reviewCount} {reviewCount === 1 ? "opinión verificada" : "opiniones verificadas"} de clientes</p>}
+<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "14px", marginTop: "10px" }}>
+{tarjetas.map(([ico, tit, txt]) => (
+<div key={tit} style={{ background: "#1a1a1a", border: "1px solid #2b2b2b", borderRadius: "14px", padding: "18px 18px 16px" }}>
+<div style={{ fontSize: "26px", marginBottom: "6px" }}>{ico}</div>
+<div style={{ color: "#fff", fontWeight: 800, fontSize: "17px", marginBottom: "6px" }}>{tit}</div>
+<div style={{ fontSize: "14.5px", color: "#d8cfb4" }}>{txt}</div>
+{tit === "Cambios y devoluciones" && <a href="/devoluciones" onClick={irDevol} style={{ display: "inline-block", marginTop: "8px", color: "#d4af37", fontWeight: 700, fontSize: "14px" }}>Ver la política completa ›</a>}
+</div>
+))}
+</div>
+<h2 style={{ color: "#fff", fontSize: "20px", marginTop: "36px", marginBottom: "10px" }}>Preguntas frecuentes</h2>
+{preguntas.map(([q, a]) => (
+<div key={q} style={{ borderTop: "1px solid #2b2b2b", padding: "12px 0" }}>
+<div style={{ color: "#d4af37", fontWeight: 700, marginBottom: "4px" }}>{q}</div>
+<div style={{ fontSize: "14.5px", color: "#d8cfb4" }}>{a}</div>
+</div>
+))}
+<div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center", marginTop: "30px" }}>
+<button onClick={volverInicio} style={{ ...S.btn, padding: "13px 22px" }}>Ver perfumes</button>
+<a href="https://wa.me/2914261941" target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", background: "#25D366", color: "#fff", fontWeight: 700, padding: "13px 22px", borderRadius: "10px", textDecoration: "none" }}>Escribinos por WhatsApp</a>
+<a href={GOOGLE_REVIEW_URL} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", border: "1px solid #d4af37", color: "#d4af37", fontWeight: 700, padding: "13px 22px", borderRadius: "10px", textDecoration: "none" }}>Mirá las opiniones en Google</a>
+</div>
+</div>
+<footer style={S.footer}>
+<div style={{ ...S.footerInner, gridTemplateColumns: "1fr" }}>
+<div style={S.footerBottom}>
+<span>© {new Date().getFullYear()} Esencia Perfumeria. Todos los derechos reservados.</span>
+</div>
+</div>
+</footer>
+</div>
+);
+}
+
 if (page === "devoluciones") {
 const volverInicio = () => { setPage("home"); window.history.pushState({}, "", "/"); };
 return (
@@ -6600,6 +6735,25 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 </CarruselLento>
 </div>
 ); })()}
+{!productsLoading && !searchQuery.trim() && [["nuevos", "🆕 Novedades", "Lo último que sumamos a la tienda", listaNuevos, "NUEVO"], ["volvio", "🔁 Volvió a stock", "Estaban agotados o por pedido y ya los tenemos de nuevo", listaVolvio, "DE VUELTA"]].filter(r => r[3].length >= 2).map(([clave, titulo, sub, lista, etiqueta]) => (
+<div key={clave} className="gs-rail" style={{ ...S.section, paddingTop: "14px", paddingBottom: "4px" }}>
+<style>{`.gs-rail-row{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x proximity;scrollbar-width:thin;-webkit-overflow-scrolling:touch;}.gs-rail-card{flex:0 0 158px;scroll-snap-align:start;background:#1a1a1a;border:1px solid #2b2b2b;border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column;position:relative;}.gs-rail-img{background:#fff;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;position:relative;}.gs-rail-img img{width:100%;height:100%;object-fit:contain;}.gs-rail-tag{position:absolute;top:8px;left:8px;background:#d4af37;color:#0b0b0b;font-size:10.5px;font-weight:900;padding:3px 8px;border-radius:999px;letter-spacing:.3px;}.gs-rail-n{padding:8px 10px 2px;font-size:12.5px;font-weight:700;color:#fff;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px;}.gs-rail-p{padding:0 10px 10px;font-size:15px;font-weight:900;color:#d4af37;}.gs-rail-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:2px;}.gs-rail-more{background:none;border:none;color:#7a5c10;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;}@media(max-width:700px){.gs-rail-card{flex-basis:138px;}}`}</style>
+<div className="gs-rail-h">
+<div style={{ ...S.sectionTitle, fontSize: "18px", marginBottom: "2px", paddingBottom: "4px", flex: 1 }}>{titulo}</div>
+<button className="gs-rail-more" onClick={() => { setFilter(clave); const el = document.getElementById("productsSection"); if (el) el.scrollIntoView({ behavior: "smooth" }); }}>Ver todos ›</button>
+</div>
+<div style={{ color: "#5a4a3a", fontSize: "13px", marginBottom: "8px" }}>{sub}</div>
+<div className="gs-rail-row">
+{lista.slice(0, 12).map(p => (
+<a key={p.id} className="gs-rail-card" href={productUrl(p)} onClick={(e) => { e.preventDefault(); setSelectedProduct(p); }}>
+<div className="gs-rail-img"><img src={optimizeImg(getProductImage(p), "m")} alt={getProductName(p)} loading="lazy" decoding="async" onError={e => { e.target.src = "https://placehold.co/300x300?text=Sin+Imagen"; }} /><span className="gs-rail-tag">{etiqueta}</span></div>
+<div className="gs-rail-n">{getProductName(p)}</div>
+<div className="gs-rail-p">{formatPrice(priceCyber(p, getProductPrice(p)))}</div>
+</a>
+))}
+</div>
+</div>
+))}
 <div className={festivoOn ? "gs-xm" : undefined} style={{ ...S.section, paddingTop: "12px", scrollMarginTop: "130px", position: festivoOn ? "relative" : undefined }} id="productsSection">
 {festivoOn && <><div className="gs-xm-bauble" style={{ right: "6%" }} aria-hidden="true" /><div className="gs-xm-bauble b2" style={{ right: "11%", height: "46px", animationDelay: "-1.4s" }} aria-hidden="true" /></>}
 <div style={{ ...S.sectionTitle, fontSize: "18px", marginBottom: "8px", paddingBottom: "4px" }}>{festivoOn ? "🎄 Productos Disponibles ✨" : "Productos Disponibles"}</div>
@@ -6616,6 +6770,8 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 <button style={S.filterBtn(filter === "stock")} onClick={() => setFilter("stock")}>En Stock</button>
 <button style={S.filterBtn(filter === "pedido")} onClick={() => setFilter("pedido")}>Por Pedido</button>
 <button style={S.filterBtn(filter === "favoritos")} onClick={() => setFilter("favoritos")}>♥ Favoritos{favorites.length > 0 ? ` (${favorites.length})` : ""}</button>
+{listaNuevos.length > 0 && <button style={S.filterBtn(filter === "nuevos")} onClick={() => setFilter("nuevos")}>🆕 Nuevos ({listaNuevos.length})</button>}
+{listaVolvio.length > 0 && <button style={S.filterBtn(filter === "volvio")} onClick={() => setFilter("volvio")}>🔁 Volvió a stock ({listaVolvio.length})</button>}
 </div>
 {String(filter).startsWith("regalos_") && (() => { const r = REGALO_RANGOS.find(x => x.key === filter); return r ? (
 <div style={{ textAlign: "center", margin: "0 auto 12px" }}><span style={{ display: "inline-flex", alignItems: "center", gap: "10px", background: "rgba(138,26,43,0.35)", border: "1px solid #d4af37", borderRadius: "20px", padding: "7px 14px", color: "#fff3d6", fontSize: "13.5px", fontWeight: 700 }}>🎄 Regalos: {r.label}<button type="button" onClick={() => setFilter("todos")} style={{ background: "transparent", border: "none", color: "#f5e3a1", fontWeight: 800, cursor: "pointer", textDecoration: "underline", fontSize: "13px" }}>Ver todo</button></span></div>
@@ -6630,6 +6786,16 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 <option value="precio_desc">Ordenar: Precio mayor a menor</option>
 </select>
 </div>
+{aromasVisibles.length > 0 && (
+<div className="gs-aroma" style={{ margin: "0 auto 10px", maxWidth: "980px" }}>
+<style>{`.gs-aroma-l{display:block;text-align:center;font-size:13px;font-weight:800;color:#5a4a3a;margin:0 0 6px;}.gs-aroma-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}@media(max-width:700px){.gs-aroma-l{text-align:left;padding:0 2px;}.gs-aroma-row{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;padding-bottom:4px;}.gs-aroma-row::-webkit-scrollbar{display:none;}.gs-aroma-row button{flex:0 0 auto;white-space:nowrap;}}`}</style>
+<span className="gs-aroma-l">🌸 ¿Qué aroma buscás?</span>
+<div className="gs-aroma-row">
+{aromasVisibles.map(a => <button key={a.k} style={S.filterBtn(filterAroma === a.k)} onClick={() => setFilterAroma(filterAroma === a.k ? "" : a.k)}>{a.e} {a.l} <span style={{ opacity: 0.65, fontWeight: 600 }}>({a.n})</span></button>)}
+{filterAroma && <button style={S.filterBtn(false)} onClick={() => setFilterAroma("")}>✕ Quitar</button>}
+</div>
+</div>
+)}
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "center", margin: "0 0 8px" }} id="advFilterSection">
 <button style={S.advFilterToggle} onClick={() => setTagFiltersOpen(!tagFiltersOpen)}>{tagFiltersOpen ? "Ocultar mas filtros ▲" : <><span className="gs-x-long">Mas filtros (categorias, temporada, ocasion...) ▾</span><span className="gs-x-short">Más filtros ▾</span></>}</button>
 <button style={S.advFilterToggle} onClick={() => setAdvFilterOpen(!advFilterOpen)}>{advFilterOpen ? "Ocultar filtros" : <><span className="gs-x-long">Encontra tu perfume ideal (filtros)</span><span className="gs-x-short">🔎 Perfume ideal</span></>}</button>
@@ -6698,7 +6864,7 @@ return <ComboCard key={c.id} c={c} fotos={fotos} lineas={lineas} lista={lista} a
 </select>
 </div>
 </div>
-<button style={{ ...S.btnOutline, marginTop: "14px" }} onClick={() => { setFilterMarca(""); setFilterPrecioMin(""); setFilterPrecioMax(""); setFilterDuracion(""); setFilterNotas(""); setFilterTemporada(""); setFilterGenero(""); setFilterTipo(""); }}>Limpiar filtros</button>
+<button style={{ ...S.btnOutline, marginTop: "14px" }} onClick={() => { setFilterMarca(""); setFilterPrecioMin(""); setFilterPrecioMax(""); setFilterDuracion(""); setFilterNotas(""); setFilterAroma(""); setFilterTemporada(""); setFilterGenero(""); setFilterTipo(""); }}>Limpiar filtros</button>
 </div>
 )}
 {filter === "decants" && !cyberOn && (
@@ -7126,6 +7292,7 @@ return pdpPhotos.length > 1 && (
 </>
 )}
 <button type="button" onClick={() => abrirConsulta("producto", selectedProduct)} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", padding: "13px", marginTop: "10px", fontSize: "15px", fontWeight: "700", borderRadius: "10px", background: "#25D366", color: "#fff", textDecoration: "none" , border: "none", cursor: "pointer" }}>💬 Consultar por WhatsApp</button>
+<a href="/confianza" onClick={(e) => { e.preventDefault(); setSelectedProduct(null); setPage("confianza"); window.history.pushState({}, "", "/confianza"); window.scrollTo(0, 0); }} style={{ display: "block", textAlign: "center", marginTop: "12px", fontSize: "13px", color: "#bdbdbd", textDecoration: "none" }}>✔ Originales · 🔒 Pago seguro · 🔄 Cambios — <span style={{ color: "#d4af37", fontWeight: 700 }}>Comprá con confianza ›</span></a>
 </div>
 </div>
 <div className="gs-pdp-below">
@@ -7635,6 +7802,7 @@ return (
 <a href="#" onClick={(e) => { e.preventDefault(); setAssistantOpen(true); }} style={S.footerLink}>Preguntas frecuentes</a>
 <a href="#advFilterSection" style={S.footerLink}>Encontra tu perfume ideal</a>
 <a href="/blog" onClick={(e) => { e.preventDefault(); setPage("blog"); window.history.pushState({}, "", "/blog"); window.scrollTo(0, 0); }} style={S.footerLink}>Blog</a>
+<a href="/confianza" onClick={(e) => { e.preventDefault(); setPage("confianza"); window.history.pushState({}, "", "/confianza"); window.scrollTo(0, 0); }} style={S.footerLink}>Comprá con confianza</a>
 <a href="/devoluciones" onClick={(e) => { e.preventDefault(); setPage("devoluciones"); window.history.pushState({}, "", "/devoluciones"); window.scrollTo(0, 0); }} style={S.footerLink}>Política de Cambios y Devoluciones</a>
 <a href="/devoluciones#arrepentimiento" onClick={(e) => { e.preventDefault(); setPage("devoluciones"); window.history.pushState({}, "", "/devoluciones"); window.scrollTo(0, 0); }} style={S.footerLink}>Botón de Arrepentimiento</a>
 <a href="/opinar" onClick={(e) => { e.preventDefault(); setPage("opinar"); window.history.pushState({}, "", "/opinar"); window.scrollTo(0, 0); }} style={S.footerLink}>Dejar mi opinión</a>
