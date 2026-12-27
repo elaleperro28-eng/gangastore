@@ -453,6 +453,13 @@ function NotasChips({ text }) {
   const partes = String(text || "").split(/[,;·\n]+/).map(x => x.trim()).filter(Boolean);
   return <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "2px" }}>{partes.map((n, i) => <span key={i} style={{ background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.45)", color: "#f5e3a1", borderRadius: "999px", padding: "4px 11px", fontSize: "12.5px", fontWeight: 600 }}>{n}</span>)}</div>;
 }
+// Notas cortas para mostrar directo en la tarjeta y en la ficha (sin abrir "Descubri...").
+const notasChipsDe = (p) => {
+  const split = (t) => String(t || "").split(/[,;·\n]+/).map(x => x.trim()).filter(x => x && x.length <= 28);
+  let l = [...split(p.notasSalida), ...split(p.notasCorazon), ...split(p.notasFondo)];
+  if (l.length === 0) { const n = String(p.notas || ""); if (n && n.length <= 140 && !/[.:]/.test(n)) l = split(n); }
+  return [...new Set(l)].slice(0, 8);
+};
 const notasEsCorto = (t) => { const x = String(t || ""); return x.length <= 90 && !/[.:]/.test(x); };
 
 function CarruselLento({ className, children, velocidad = 12 }) {
@@ -6213,6 +6220,7 @@ return <span style={{ background: "#0b0b0b", color: "#d4af37", padding: "3px 10p
 .gs-c-transf{font-size:12.5px;font-weight:800;color:#9ddb9d;margin:-2px 0 6px;line-height:1.3;}
 .gs-c-transf .s{display:none;}
 .gs-c-pill{display:none;}
+.gs-c-notes{font-size:12px;color:#a9a9a9;margin:-4px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .gs-x-short{display:none;}
 .gs-dl,.gs-ds,.gs-dp{display:inline;}
 @media (max-width:700px){
@@ -6669,6 +6677,7 @@ return <ComboCard key={"g_" + c.id} c={c} fotos={fotos} lineas={lineas} lista={l
 <img className="card-img" src={optimizeImg(getProductImage(product), "m")} alt={getProductName(product)} style={S.cardImg} loading="lazy" decoding="async" onError={e => { e.target.src = "https://placehold.co/300x300?text=Sin+Imagen"; }} />
 <div className="gs-c-body" style={S.cardBody}>
 <div className="gs-c-name" style={S.cardName}>{getProductName(product)}</div>
+{filter !== "decants" && notasChipsDe(product).length > 0 && <div className="gs-c-notes">{notasChipsDe(product).slice(0, 4).join(" · ")}</div>}
 {filter !== "decants" && (
 <>
 <div className="gs-c-price" style={S.cardPrice}>
@@ -6929,6 +6938,13 @@ return pdpPhotos.length > 1 && (
 : <span style={S.badgePedido}>Por Pedido · {getProductDias(selectedProduct)} dias habiles</span>
 }
 {getUrgencyMsg(selectedProduct) && <div style={{ ...S.urgencyBadge, display: "inline-block", marginTop: "8px" }}>{getUrgencyMsg(selectedProduct)}</div>}
+{(() => { const ch = notasChipsDe(selectedProduct); if (ch.length === 0) return null; return (
+<div className="gs-pdp-notes" style={{ margin: "12px 0 4px" }}>
+<style>{"@media (min-width:701px){.gs-pdp-notes{display:none;}}"}</style>
+<div style={{ fontSize: "11px", color: "#9a9a9a", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "6px" }}>🌸 Notas principales</div>
+<div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>{ch.map((n, i) => <span key={i} style={{ background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.45)", color: "#f5e3a1", borderRadius: "999px", padding: "4px 11px", fontSize: "12.5px", fontWeight: 600 }}>{n}</span>)}</div>
+</div>
+); })()}
 {(selectedProduct.marca || selectedProduct.genero || selectedProduct.tipoPerfume || selectedProduct.temporada || selectedProduct.duracion || selectedProduct.notas || selectedProduct.notasSalida || selectedProduct.notasCorazon || selectedProduct.notasFondo || selectedProduct.descripcion) && !showFullInfo && (
 <button type="button" className="gs-pdp-info-toggle" onClick={() => setShowFullInfo(true)}>Descubrí {getProductName(selectedProduct)} acá ❤️</button>
 )}
