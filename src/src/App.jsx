@@ -6419,8 +6419,8 @@ const searchBox = () => (
 {searchQuery && <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => { setSearchQuery(""); setSearchOpen(false); }} aria-label="Borrar búsqueda" style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", color: "#9a9a9a", fontSize: "16px", cursor: "pointer", padding: "4px", lineHeight: 1 }}>✕</button>}
 {searchOpen && searchQuery.trim().length === 0 && (() => {
 const cuenta = {};
-products.forEach(pp => { if (isPerfume(pp) && getProductPrice(pp) > 0 && pp.marca) { const m = String(pp.marca).trim(); if (m) cuenta[m] = (cuenta[m] || 0) + 1; } });
-const marcasTop = Object.entries(cuenta).sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]);
+products.forEach(pp => { if (isPerfume(pp) && getProductPrice(pp) > 0 && pp.marca) { const m = String(pp.marca).trim(); const k = m.toLowerCase(); if (m) { (cuenta[k] = cuenta[k] || { n: 0, nombres: {} }).n++; cuenta[k].nombres[m] = (cuenta[k].nombres[m] || 0) + 1; } } });
+const marcasTop = Object.values(cuenta).sort((a, b) => b.n - a.n).slice(0, 5).map(x => Object.entries(x.nombres).sort((a, b) => b[1] - a[1])[0][0]);
 const sugeridas = [...marcasTop, "vainilla", "dulce", "fresco", "hombre", "mujer", "árabe"];
 return (
 <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, right: 0, zIndex: 70, background: "#141414", border: "1px solid rgba(212,175,55,0.45)", borderRadius: "14px", boxShadow: "0 14px 34px rgba(0,0,0,0.55)", padding: "12px", textAlign: "left" }}>
