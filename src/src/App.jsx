@@ -3300,10 +3300,10 @@ const cuponDiscount = cuponEval.discount;
 const cyberDiscount = cyberDescuentoDe(cart);
 const cyberPerf = cyberPerfumeQty(cart);
 const finalTotal = Math.max(totalCart - discountFromPoints - decantComboDiscount - perfumeComboDiscount - cuponDiscount - cyberDiscount, 0);
-// 5% por pagar con transferencia o efectivo: sobre el total final, sin Gift Cards; no se suma a Black Friday.
+// 5% por pagar con transferencia o efectivo: sobre el total final, sin Gift Cards; no se suma a Black Friday ni a cupones (si hay cupon aplicado, el 5% se anula y vale el cupon).
 const transfGiftSub = cart.filter(esGiftCard).reduce((a, i) => a + (Number(i.precio) || 0) * i.qty, 0);
 const transfBase = Math.max(finalTotal - transfGiftSub, 0);
-const transfDisponible = !cyberOn && transfBase > 0;
+const transfDisponible = !cyberOn && transfBase > 0 && cuponDiscount <= 0;
 const transfPotencial = transfDisponible ? Math.round(transfBase * TRANSFERENCIA_PCT / 100) : 0;
 const transfDiscount = (paymentMethod === "transferencia" || paymentMethod === "efectivo") ? transfPotencial : 0;
 const totalAPagar = Math.max(finalTotal - transfDiscount, 0);
@@ -3633,7 +3633,7 @@ setReferralPendingIds(referralPendingIds.slice(1));
 } catch (e) { console.error("REFERRAL_REDEEM_ERROR", e); }
 }
 let transferUsado = 0;
-if ((paymentMethod === "transferencia" || paymentMethod === "efectivo") && !cyberSolo()) {
+if ((paymentMethod === "transferencia" || paymentMethod === "efectivo") && !cyberSolo() && !(evalCupon(promoCode, totalCartUsed).discount > 0)) {
 const giftSubUsed = cartUsed.filter(esGiftCard).reduce((acc, i) => acc + (Number(i.precio) || 0) * i.qty, 0);
 const baseTransf = Math.max(totalCartUsed - usedDiscount - giftSubUsed, 0);
 transferUsado = Math.round(baseTransf * TRANSFERENCIA_PCT / 100);
@@ -4003,7 +4003,7 @@ const SkeletonCard = () => (
 const assistantFaqs = [
 { q: "Como comprar", a: "Elegi el producto que te guste, toca 'Agregar al Carrito' y despues 'Pedir por WhatsApp' para confirmar el pedido. Asi de facil!" },
 { q: "Envios", a: "Hacemos envio gratis dentro de Bahia Blanca. Enviamos a todo el pais: el envio es gratis en compras desde $350.000 (con el descuento ya aplicado); por debajo de ese monto coordinamos el costo por WhatsApp. En compras desde $150.000 en productos te llevas un neceser de regalo." },
-{ q: "Formas de pago", a: "Aceptamos tarjeta de debito y de credito (con tarjeta de credito podes pagar en cuotas; el interes lo calcula tu banco), Mercado Pago y Nave. Tambien podes pagar por transferencia (retiras en persona o, en Bahia Blanca, te lo enviamos ya pago) o en efectivo (solo con retiro en persona en Bahia Blanca; la direccion de retiro te la pasamos por WhatsApp). Con transferencia o efectivo tenes 5% de descuento extra (no se suma a campañas como Black Friday)." },
+{ q: "Formas de pago", a: "Aceptamos tarjeta de debito y de credito (con tarjeta de credito podes pagar en cuotas; el interes lo calcula tu banco), Mercado Pago y Nave. Tambien podes pagar por transferencia (retiras en persona o, en Bahia Blanca, te lo enviamos ya pago) o en efectivo (solo con retiro en persona en Bahia Blanca; la direccion de retiro te la pasamos por WhatsApp). Con transferencia o efectivo tenes 5% de descuento extra (no se suma a campañas como Black Friday ni a cupones de descuento: si usás un cupón, se aplica el cupón)." },
 { q: "Stock y por pedido", a: "Los productos 'En Stock' se entregan de inmediato. Los que dicen 'Por Pedido' muestran en su tarjeta cuantos dias habiles tardan en llegar." },
 { q: "No encuentro lo que busco", a: "No hay problema! Si no encontras la fragancia que buscas, escribinos por WhatsApp contandonos que necesitas y te ayudamos a conseguirla o pedirla especialmente para vos." },
 { q: "Programa de Referidos", a: "Invita a un amigo: compartile tu codigo desde Mi Cuenta y cuando lo use en su pedido, ambos reciben $1.000 de descuento." },
@@ -7674,7 +7674,7 @@ return (
 <div style={S.cartPointsBox}>{user ? (<>{customerPoints !== null && (<div style={{ color: "#d4af37", fontSize: 13 }}>Tenes {customerPoints} puntos ({formatPrice(pointsToDiscount(customerPoints))} disponibles){pointsToDiscount(customerPoints) > 0 && (<label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, color: "#fff" }}><input type="checkbox" checked={redeemPoints} onChange={e => setRedeemPoints(e.target.checked)} />Usar mis puntos en este pedido</label>)}</div>)}<button style={{ ...S.btnOutline, width: "100%", marginTop: 8 }} onClick={() => loadMyPoints(user.uid)} disabled={pointsLoading}>{pointsLoading ? "Consultando..." : "Actualizar mis puntos"}</button>{referralCode && (<div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #2b2b2b" }}><p style={{ color: "#bdbdbd", fontSize: 12, margin: "0 0 4px" }}>Tu codigo de referido: <strong style={{ color: "#fff" }}>{referralCode}</strong></p><a href={"https://api.whatsapp.com/send?text=" + encodeURIComponent("Te invito a comprar en Esencia Perfumeria! Usa mi codigo " + referralCode + " y ambos recibimos $1.000 de descuento en tu primera compra. https://www.esenciaperfumeria.com.ar")} target="_blank" rel="noreferrer" style={{ color: "#d4af37", fontSize: 12, textDecoration: "underline" }}>Compartir con un amigo y ganar $1.000</a></div>)}</>) : (<button style={{ ...S.btnOutline, width: "100%" }} onClick={() => { setAccountMode("login"); setAccountError(""); setShowAccountModal(true); }}>Ingresa para sumar/usar puntos</button>)}</div>
 <input type="text" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="Codigo de descuento (opcional)" style={{ width: "100%", padding: "10px", marginBottom: "4px", borderRadius: "6px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "14px", boxSizing: "border-box" }} />
 {promoCode.trim() && (cuponEval.motivo === null && cuponEval.cupon ? (
-<p style={{ color: "#9ddb9d", fontSize: "13px", margin: "0 0 12px" }}>✓ Cupon {cuponEval.cupon.id} aplicado: {formatPrice(cuponDiscount)} de descuento</p>
+<p style={{ color: "#9ddb9d", fontSize: "13px", margin: "0 0 12px" }}>✓ Cupon {cuponEval.cupon.id} aplicado: {formatPrice(cuponDiscount)} de descuento{!cyberOn && <span style={{ display: "block", color: "#bdbdbd", fontSize: "12px", marginTop: "2px" }}>Los cupones no se suman al {TRANSFERENCIA_PCT}% OFF por transferencia o efectivo: se aplica el cupón.</span>}</p>
 ) : (
 <p style={{ color: "#e0b84a", fontSize: "13px", margin: "0 0 12px" }}>
 {cuponEval.motivo === "no_encontrado" && "Ese codigo no existe."}
@@ -7696,16 +7696,16 @@ return (
 </div>
 </>)}
 <div style={S.checkoutSectionTitle}>💳 Forma de pago *</div>
-<div style={{ fontSize: "12.5px", color: "#bdbdbd", lineHeight: "1.5", margin: "-4px 0 8px" }}>Podés pagar con <strong style={{ color: "#e8ddc0" }}>transferencia{!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}</strong>, con <strong style={{ color: "#e8ddc0" }}>efectivo retirando en persona{!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}</strong>, o con <strong style={{ color: "#e8ddc0" }}>tarjeta de débito o crédito en cuotas</strong> a través de Nave.</div>
+<div style={{ fontSize: "12.5px", color: "#bdbdbd", lineHeight: "1.5", margin: "-4px 0 8px" }}>Podés pagar con <strong style={{ color: "#e8ddc0" }}>transferencia{!cyberOn && cuponDiscount <= 0 ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}</strong>, con <strong style={{ color: "#e8ddc0" }}>efectivo retirando en persona{!cyberOn && cuponDiscount <= 0 ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}</strong>, o con <strong style={{ color: "#e8ddc0" }}>tarjeta de débito o crédito en cuotas</strong> a través de Nave.</div>
 <div style={{ background: "#1a1a1a", border: "1px solid " + (checkoutError && !paymentMethod ? "#8b1a2a" : "#2b2b2b"), borderRadius: "8px", padding: "10px 12px", marginBottom: "12px" }}>
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "transferencia" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
 <input type="radio" name="paymentMethod" checked={paymentMethod === "transferencia"} onChange={() => { choosePayment("transferencia"); if (checkoutError) setCheckoutError(""); }} />
-🏦 Transferencia bancaria{!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}
+🏦 Transferencia bancaria{!cyberOn && cuponDiscount <= 0 ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}
 </label>
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "efectivo" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
 <input type="radio" name="paymentMethod" checked={paymentMethod === "efectivo"} onChange={() => { choosePayment("efectivo"); if (checkoutError) setCheckoutError(""); }} />
-💵 Efectivo (retiro en persona){!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}
+💵 Efectivo (retiro en persona){!cyberOn && cuponDiscount <= 0 ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}
 </label>
 {NAVE_ENABLED && (
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "nave" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
@@ -7833,7 +7833,7 @@ return (
 <input type="text" onFocus={trackFormStart} placeholder="Calle y numero *" value={customerStreet} onChange={(e) => { setCustomerStreet(e.target.value); setQuickSheetError(""); }} style={{ width: "100%", padding: "12px", marginBottom: "8px", borderRadius: "8px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "16px", boxSizing: "border-box" }} />
 <input type="text" onFocus={trackFormStart} placeholder="Barrio o localidad *" value={customerLocality} onChange={(e) => { setCustomerLocality(e.target.value); setQuickSheetError(""); }} style={{ width: "100%", padding: "12px", marginBottom: "8px", borderRadius: "8px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "16px", boxSizing: "border-box" }} />
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "10px" }}>
-{[["transferencia", "🏦 Transferencia" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")], ["efectivo", "💵 Efectivo · retiro" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")]].concat(NAVE_ENABLED ? [["nave", "💳 Tarjeta débito/crédito · cuotas (Nave)"]] : []).map(([k, l]) => (
+{[["transferencia", "🏦 Transferencia" + (!cyberOn && cuponDiscount <= 0 ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")], ["efectivo", "💵 Efectivo · retiro" + (!cyberOn && cuponDiscount <= 0 ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")]].concat(NAVE_ENABLED ? [["nave", "💳 Tarjeta débito/crédito · cuotas (Nave)"]] : []).map(([k, l]) => (
 <button key={k} type="button" onClick={() => choosePayment(k)} style={{ flex: "1 1 140px", padding: "10px", borderRadius: "8px", fontSize: "13px", fontWeight: 700, cursor: "pointer", background: paymentMethod === k ? "rgba(212,175,55,0.15)" : "#1a1a1a", border: "1px solid " + (paymentMethod === k ? "#d4af37" : "#2b2b2b"), color: paymentMethod === k ? "#f5e3a1" : "#e8ddc0" }}>{l}</button>
 ))}
 </div>
