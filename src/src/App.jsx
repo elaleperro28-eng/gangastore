@@ -3538,7 +3538,7 @@ const wxDesc = [];
 const wxPuntos = [];
 const wxNotas = [];
 const wxBenef = [];
-const wxPago = paymentMethod === "transferencia" ? ["🏦 Transferencia bancaria", "📎 Te envío el comprobante por este chat"] : paymentMethod === "efectivo" ? ["💵 Efectivo al momento de la entrega"] : [];
+const wxPago = paymentMethod === "transferencia" ? ["🏦 Transferencia bancaria", "📎 Te envío el comprobante por este chat", "📍 Lo retiro en persona o me lo envían ya pago (lo coordinamos por acá)"] : paymentMethod === "efectivo" ? ["💵 Efectivo: lo retiro en persona en Bahía Blanca", "📍 Coordinamos por acá el día y la dirección de retiro"] : [];
 if (promoCode) wxDesc.push("🎟️ Código promocional: " + promoCode);
 if (cartUsed.some(esGiftCard)) wxNotas.push("🎁 Incluye Gift Card (coordinar la entrega de la tarjeta)");
 let usedDiscount = 0;
@@ -4003,7 +4003,7 @@ const SkeletonCard = () => (
 const assistantFaqs = [
 { q: "Como comprar", a: "Elegi el producto que te guste, toca 'Agregar al Carrito' y despues 'Pedir por WhatsApp' para confirmar el pedido. Asi de facil!" },
 { q: "Envios", a: "Hacemos envio gratis dentro de Bahia Blanca. Enviamos a todo el pais: el envio es gratis en compras desde $350.000 (con el descuento ya aplicado); por debajo de ese monto coordinamos el costo por WhatsApp. En compras desde $150.000 en productos te llevas un neceser de regalo." },
-{ q: "Formas de pago", a: "Aceptamos tarjeta de debito y de credito (con tarjeta de credito podes pagar en cuotas; el interes lo calcula tu banco), Mercado Pago y Nave. Tambien coordinamos efectivo o transferencia por WhatsApp, con 5% de descuento extra pagando de esa forma (no se suma a campañas como Black Friday)." },
+{ q: "Formas de pago", a: "Aceptamos tarjeta de debito y de credito (con tarjeta de credito podes pagar en cuotas; el interes lo calcula tu banco), Mercado Pago y Nave. Tambien podes pagar por transferencia (retiras en persona o, en Bahia Blanca, te lo enviamos ya pago) o en efectivo (solo con retiro en persona en Bahia Blanca; la direccion de retiro te la pasamos por WhatsApp). Con transferencia o efectivo tenes 5% de descuento extra (no se suma a campañas como Black Friday)." },
 { q: "Stock y por pedido", a: "Los productos 'En Stock' se entregan de inmediato. Los que dicen 'Por Pedido' muestran en su tarjeta cuantos dias habiles tardan en llegar." },
 { q: "No encuentro lo que busco", a: "No hay problema! Si no encontras la fragancia que buscas, escribinos por WhatsApp contandonos que necesitas y te ayudamos a conseguirla o pedirla especialmente para vos." },
 { q: "Programa de Referidos", a: "Invita a un amigo: compartile tu codigo desde Mi Cuenta y cuando lo use en su pedido, ambos reciben $1.000 de descuento." },
@@ -6250,9 +6250,9 @@ const volverInicio = () => { setPage("home"); window.history.pushState({}, "", "
 const irDevol = (e) => { e.preventDefault(); setPage("devoluciones"); window.history.pushState({}, "", "/devoluciones"); window.scrollTo(0, 0); };
 const tarjetas = [
 ["✔", "Perfumes 100% originales", "Todo lo que vendemos es original. Si tenés dudas sobre un perfume en particular, escribinos por WhatsApp y te contamos lo que necesites saber antes de comprar."],
-["🔒", "Pago seguro", "Con tarjeta de débito o crédito pagás en la plataforma segura de Nave o Mercado Pago (en cuotas con crédito; el interés lo calcula tu banco). También podés pagar por transferencia o en efectivo coordinando por WhatsApp, con " + TRANSFERENCIA_PCT + "% de descuento."],
+["🔒", "Pago seguro", "Con tarjeta de débito o crédito pagás en la plataforma segura de Nave o Mercado Pago (en cuotas con crédito; el interés lo calcula tu banco). También podés pagar por transferencia, o en efectivo retirando en persona en Bahía Blanca, coordinando por WhatsApp, con " + TRANSFERENCIA_PCT + "% de descuento."],
 ["🚚", "Envíos a todo el país", "Envío gratis dentro de Bahía Blanca. A todo el país el envío es gratis en compras desde " + formatPrice(ENVIO_GRATIS_PAIS) + " (con el descuento ya aplicado); por debajo de ese monto coordinamos el costo por WhatsApp."],
-["📍", "Retiro en persona en Bahía Blanca", "Si estás en Bahía Blanca podés retirar tu pedido. Coordinamos el día y el punto de retiro por WhatsApp."],
+["📍", "Retiro en persona en Bahía Blanca", "Si estás en Bahía Blanca podés retirar tu pedido. Coordinamos el día y la dirección de retiro por WhatsApp. El pago en efectivo es solo con retiro en persona."],
 ["🔄", "Cambios y devoluciones", "Tenés 10 días corridos para arrepentirte de tu compra (Ley 24.240), con el perfume sin abrir, sin usar y con su envase original. Y si llega dañado, roto o distinto al que pediste, te lo cambiamos o te devolvemos el dinero sin cargo."],
 ["💬", "Atención real por WhatsApp", "Te respondemos antes y después de comprar: para ayudarte a elegir, seguir tu pedido o resolver cualquier problema."],
 ];
@@ -7696,7 +7696,7 @@ return (
 </div>
 </>)}
 <div style={S.checkoutSectionTitle}>💳 Forma de pago *</div>
-<div style={{ fontSize: "12.5px", color: "#bdbdbd", lineHeight: "1.5", margin: "-4px 0 8px" }}>Podés pagar con <strong style={{ color: "#e8ddc0" }}>transferencia o efectivo{!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}</strong>, o con <strong style={{ color: "#e8ddc0" }}>tarjeta de débito o crédito en cuotas</strong> a través de Nave.</div>
+<div style={{ fontSize: "12.5px", color: "#bdbdbd", lineHeight: "1.5", margin: "-4px 0 8px" }}>Podés pagar con <strong style={{ color: "#e8ddc0" }}>transferencia{!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}</strong>, con <strong style={{ color: "#e8ddc0" }}>efectivo retirando en persona{!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}</strong>, o con <strong style={{ color: "#e8ddc0" }}>tarjeta de débito o crédito en cuotas</strong> a través de Nave.</div>
 <div style={{ background: "#1a1a1a", border: "1px solid " + (checkoutError && !paymentMethod ? "#8b1a2a" : "#2b2b2b"), borderRadius: "8px", padding: "10px 12px", marginBottom: "12px" }}>
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "transferencia" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
@@ -7705,7 +7705,7 @@ return (
 </label>
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "efectivo" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
 <input type="radio" name="paymentMethod" checked={paymentMethod === "efectivo"} onChange={() => { choosePayment("efectivo"); if (checkoutError) setCheckoutError(""); }} />
-💵 Efectivo (al momento de la entrega){!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}
+💵 Efectivo (retiro en persona){!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : ""}
 </label>
 {NAVE_ENABLED && (
 <label style={{ display: "flex", alignItems: "center", gap: "6px", color: "#fff", fontSize: "14px", cursor: "pointer", border: "1px solid " + (paymentMethod === "nave" ? "#d4af37" : "#2b2b2b"), borderRadius: "6px", padding: "8px 10px", flex: "1 1 140px" }}>
@@ -7727,11 +7727,15 @@ return (
 <div><strong style={{ color: "#d4af37" }}>CUIL:</strong> {BANK_TRANSFER_INFO.cuil}</div>
 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}><strong style={{ color: "#d4af37" }}>CBU:</strong><span>{BANK_TRANSFER_INFO.cbu}</span><button type="button" onClick={() => { navigator.clipboard.writeText(BANK_TRANSFER_INFO.cbu); showToast("CBU copiado"); }} style={{ background: "transparent", border: "1px solid #d4af37", color: "#d4af37", borderRadius: "5px", padding: "2px 8px", fontSize: "11px", cursor: "pointer" }}>Copiar</button></div>
 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "2px" }}><strong style={{ color: "#d4af37" }}>Alias:</strong><span>{BANK_TRANSFER_INFO.alias}</span><button type="button" onClick={() => { navigator.clipboard.writeText(BANK_TRANSFER_INFO.alias); showToast("Alias copiado"); }} style={{ background: "transparent", border: "1px solid #d4af37", color: "#d4af37", borderRadius: "5px", padding: "2px 8px", fontSize: "11px", cursor: "pointer" }}>Copiar</button></div>
-<p style={{ marginTop: "8px", marginBottom: 0, color: "#bdbdbd" }}>Despues de transferir, mandanos el comprobante por este mismo WhatsApp para confirmar tu pedido y coordinar el envio.</p>
+<p style={{ marginTop: "8px", marginBottom: 0, color: "#bdbdbd" }}>Despues de transferir, mandanos el comprobante por este mismo WhatsApp para confirmar tu pedido y coordinar la entrega.</p>
+<p style={{ marginTop: "8px", marginBottom: 0, color: "#e8ddc0" }}>📍 Con transferencia podés retirarlo en persona o, si estás en Bahía Blanca, recibirlo en tu domicilio: transferís el valor del perfume y te lo enviamos ya pago. Lo coordinamos por WhatsApp.</p>
 </div>
 )}
 {paymentMethod === "efectivo" && (
-<p style={{ marginTop: "10px", marginBottom: 0, fontSize: "13px", color: "#bdbdbd" }}>Pagas en efectivo cuando te entreguemos el pedido.</p>
+<div style={{ marginTop: "10px", fontSize: "13px", color: "#e8ddc0", lineHeight: "1.6" }}>
+<p style={{ margin: 0 }}>💵 El pago en efectivo es <strong>solo con retiro en persona</strong> en Bahía Blanca: pagás cuando lo retirás. No hacemos entregas en domicilio con pago en efectivo.</p>
+<p style={{ marginTop: "8px", marginBottom: 0, color: "#bdbdbd" }}>📍 La dirección de retiro te la pasamos por WhatsApp cuando coordinamos el pedido. Si preferís que te lo enviemos, pagá por transferencia o con tarjeta.</p>
+</div>
 )}
 </div>
 <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "14px", padding: "12px 14px", background: "#1a1a1a", border: "1px solid #2b2b2b", borderRadius: "8px" }}>
@@ -7829,10 +7833,12 @@ return (
 <input type="text" onFocus={trackFormStart} placeholder="Calle y numero *" value={customerStreet} onChange={(e) => { setCustomerStreet(e.target.value); setQuickSheetError(""); }} style={{ width: "100%", padding: "12px", marginBottom: "8px", borderRadius: "8px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "16px", boxSizing: "border-box" }} />
 <input type="text" onFocus={trackFormStart} placeholder="Barrio o localidad *" value={customerLocality} onChange={(e) => { setCustomerLocality(e.target.value); setQuickSheetError(""); }} style={{ width: "100%", padding: "12px", marginBottom: "8px", borderRadius: "8px", border: "1px solid #2b2b2b", background: "#1a1a1a", color: "#fff", fontSize: "16px", boxSizing: "border-box" }} />
 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "10px" }}>
-{[["transferencia", "🏦 Transferencia" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")], ["efectivo", "💵 Efectivo" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")]].concat(NAVE_ENABLED ? [["nave", "💳 Tarjeta débito/crédito · cuotas (Nave)"]] : []).map(([k, l]) => (
+{[["transferencia", "🏦 Transferencia" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")], ["efectivo", "💵 Efectivo · retiro" + (!cyberOn ? " (" + TRANSFERENCIA_PCT + "% OFF)" : "")]].concat(NAVE_ENABLED ? [["nave", "💳 Tarjeta débito/crédito · cuotas (Nave)"]] : []).map(([k, l]) => (
 <button key={k} type="button" onClick={() => choosePayment(k)} style={{ flex: "1 1 140px", padding: "10px", borderRadius: "8px", fontSize: "13px", fontWeight: 700, cursor: "pointer", background: paymentMethod === k ? "rgba(212,175,55,0.15)" : "#1a1a1a", border: "1px solid " + (paymentMethod === k ? "#d4af37" : "#2b2b2b"), color: paymentMethod === k ? "#f5e3a1" : "#e8ddc0" }}>{l}</button>
 ))}
 </div>
+{paymentMethod === "efectivo" && <p style={{ color: "#e8ddc0", fontSize: 12.5, lineHeight: 1.5, margin: "0 0 10px" }}>💵 El efectivo es solo con retiro en persona en Bahía Blanca. La dirección de retiro te la pasamos por WhatsApp. Si preferís que te lo enviemos, pagá por transferencia o tarjeta.</p>}
+{paymentMethod === "transferencia" && <p style={{ color: "#e8ddc0", fontSize: 12.5, lineHeight: 1.5, margin: "0 0 10px" }}>📍 Con transferencia podés retirarlo o, en Bahía Blanca, recibirlo ya pago en tu domicilio. Lo coordinamos por WhatsApp.</p>}
 {quickSheetError && <p style={{ color: "#e57373", fontSize: 13, margin: "0 0 8px" }}>{quickSheetError}</p>}
 <button type="button" onClick={confirmarQuickSheet} style={{ ...S.btn, display: "block", width: "100%", border: "none", textAlign: "center", padding: "14px", cursor: "pointer", fontSize: "15px" }}>{paymentMethod === "nave" ? "Pagar con tarjeta (Nave)" : "Pedir por WhatsApp"} · {formatPrice(totalAPagar)}</button>
 <button type="button" onClick={() => { setQuickSheet(null); setShowCart(true); }} style={{ display: "block", margin: "12px auto 0", background: "none", border: "none", color: "#bdbdbd", fontSize: "13px", textDecoration: "underline", cursor: "pointer" }}>Ver carrito completo</button>
@@ -7913,7 +7919,7 @@ return (
 </div>
 <div>
 <div style={S.footerHeading}>Compras</div>
-<span style={S.footerLink}>Pago: tarjeta de débito y crédito (cuotas, interés según tu banco), Mercado Pago, Nave; efectivo y transferencia por WhatsApp</span>
+<span style={S.footerLink}>Pago: tarjeta de débito y crédito (cuotas, interés según tu banco), Mercado Pago, Nave; transferencia, o efectivo con retiro en persona</span>
 <span style={S.footerLink}>Envio gratis dentro de Bahia Blanca</span>
 <span style={S.footerLink}>Envío gratis a todo el país desde $350.000</span>
 </div>
